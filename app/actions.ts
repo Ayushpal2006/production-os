@@ -38,7 +38,8 @@ export async function signInEmail(f: FormData) {
 }
 
 export async function signOut() {
-  await (await db()).auth.signOut();
+  // This device only: signing out on a phone must not sign out the laptop.
+  await (await db()).auth.signOut({ scope: "local" });
   redirect("/login");
 }
 
