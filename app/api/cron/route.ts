@@ -26,6 +26,7 @@ export async function GET(request: NextRequest) {
   const weekAgo = dueDate(now, 7)!;
   const monday = new Date(`${now}T12:00:00Z`).getUTCDay() === 1;
   const sent = { people: 0, mails: 0, pushes: 0 };
+  const day = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 
   for (const org of new Set(d.channels.map((c) => c.org_id))) {
     const channelIds = new Set(d.channels.filter((c) => c.org_id === org).map((c) => c.id));
@@ -43,12 +44,12 @@ export async function GET(request: NextRequest) {
       const due = stepDue(v, s);
       if (due && due < now) {
         // Project managers get the team line below, which already names the holder.
-        for (const m of members.filter((m) => m.role !== "pm" && holds(m, v, s))) add(m.id, `Overdue: ${s.name} for "${v.title}" (was due ${due})`);
-        team.push(`Overdue: ${s.name} for "${v.title}", with ${holderName(v, s, members)} (was due ${due})`);
+        for (const m of members.filter((m) => m.role !== "pm" && holds(m, v, s))) add(m.id, `Overdue: ${s.name} for "${v.title}". It was due ${day(due)}.`);
+        team.push(`Overdue: ${s.name} for "${v.title}", with ${holderName(v, s, members)}. It was due ${day(due)}.`);
       }
       if (v.planned_publish === tomorrow && !v.thumbnail_url) {
-        if (v.designer_id) add(v.designer_id, `Thumbnail needed: "${v.title}" publishes tomorrow`);
-        else team.push(`No designer is assigned for the thumbnail of "${v.title}", which publishes tomorrow`);
+        if (v.designer_id) add(v.designer_id, `Thumbnail needed: "${v.title}" publishes tomorrow.`);
+        else team.push(`Thumbnail: nobody is assigned for "${v.title}", which publishes tomorrow.`);
       }
     }
     const pms = members.filter((m) => m.role === "pm");
@@ -61,13 +62,12 @@ export async function GET(request: NextRequest) {
       const planned = videos.filter((v) => v.planned_publish && v.planned_publish >= weekAgo && v.planned_publish < now).length;
       const back = d.rejections.filter((r) => videos.some((v) => v.id === r.video_id) && istDate(r.created_at) >= weekAgo).length;
       const stuck = [...open].sort((a, b) => a.stage_entered_at.localeCompare(b.stage_entered_at)).slice(0, 3)
-        .map((v) => `  ${v.title}: in ${stageOf.get(v.stage_id)!.name} since ${istDate(v.stage_entered_at)}`);
+        .map((v) => `Waiting longest: "${v.title}", in ${stageOf.get(v.stage_id)!.name} since ${day(istDate(v.stage_entered_at))}.`);
       const report = [
-        `Last 7 days: ${published} published, ${planned} were planned.`, `Sent back for a fix: ${back}.`,
-        `Late right now: ${team.filter((l) => l.startsWith("Overdue")).length}.`, `In progress: ${open.length}.`,
-        ...(stuck.length ? ["Waiting longest:", ...stuck] : []), "", `${origin}/board`,
-      ].join("\n");
-      for (const m of pms) if (await sendMail(m.email, "TSB Studio: weekly summary", report)) sent.mails++;
+        `Published: ${published} in the last 7 days. ${planned} were planned.`, `Sent back: ${back} time${back === 1 ? "" : "s"} for a fix.`,
+        `Late now: ${team.filter((l) => l.startsWith("Overdue")).length} of ${open.length} videos in progress.`, ...stuck,
+      ];
+      for (const m of pms) if (await sendMail(m.email, "Weekly summary", report, `${origin}/board`, "Open the board")) sent.mails++;
     }
 
     for (const m of members) {
@@ -75,7 +75,7 @@ export async function GET(request: NextRequest) {
       if (!lines) continue;
       sent.people++;
       const title = lines.length === 1 ? lines[0] : `${lines.length} things need you today`;
-      if (await sendMail(m.email, `TSB Studio: ${title}`, `${lines.join("\n")}\n\nOpen TSB Studio: ${origin}`)) sent.mails++;
+      if (await sendMail(m.email, lines.length === 1 ? "1 thing needs you today" : title, lines, origin)) sent.mails++;
       const subs = d.subs.filter((s) => s.member_id === m.id);
       // shortcut: dead addresses are left in place here; the next hand-over that reaches them removes them.
       await push(subs, { title: "TSB Studio", body: lines.length === 1 ? lines[0] : `${title}: ${lines[0]}`, url: origin });

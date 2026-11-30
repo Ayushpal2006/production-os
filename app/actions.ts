@@ -52,7 +52,7 @@ export async function setup(f: FormData) {
 export async function approveRequest(f: FormData) {
   await run("/team", "approve_request", { p_user: str(f, "user"), p_name: str(f, "name"), p_role: str(f, "role") });
   const origin = (await headers()).get("origin") ?? "";
-  if (str(f, "email")) await sendMail(str(f, "email"), "You are in: TSB Studio", `You can now use TSB Studio.\n\nOpen it: ${origin}`);
+  if (str(f, "email")) await sendMail(str(f, "email"), "You are in", ["Your project manager has let you in. Sign in with the same Google account to see your work."], origin);
   redirect("/team");
 }
 

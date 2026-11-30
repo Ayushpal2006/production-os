@@ -27,18 +27,42 @@ export async function push(subs: Sub[], msg: Msg) {
   return dead;
 }
 
-const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64");
+const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64").replace(/(.{76})/g, "$1\r\n");
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** The email as a web page: brand header, one card per line with its label in bold, one button. Inline styles only, as mail apps require. */
+export function mailHtml(title: string, lines: string[], url: string, button: string) {
+  const rows = lines.filter(Boolean).map((l) => {
+    const cut = l.indexOf(": ");
+    const body = cut > 0 && cut <= 24 ? `<b style="color:#012816">${esc(l.slice(0, cut))}</b><br>${esc(l.charAt(cut + 2).toUpperCase() + l.slice(cut + 3))}` : esc(l);
+    return `<tr><td style="padding:12px 16px;border:1px solid #e7e0cf;border-radius:12px;background:#ffffff;font-size:15px;line-height:22px;color:#33302a">${body}</td></tr><tr><td style="height:8px"></td></tr>`;
+  }).join("");
+  return `<!doctype html><html><body style="margin:0;padding:0;background:#faf6ec">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#faf6ec"><tr><td align="center" style="padding:24px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;font-family:Arial,Helvetica,sans-serif">
+<tr><td style="padding:14px 20px;background:#012816;border-radius:16px 16px 0 0;color:#00d579;font-size:16px;font-weight:bold">TSB Studio</td></tr>
+<tr><td style="padding:20px;background:#fffdf7;border:1px solid #e7e0cf;border-top:0;border-radius:0 0 16px 16px">
+<h1 style="margin:0 0 16px;font-size:20px;line-height:26px;color:#012816">${esc(title)}</h1>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>
+<a href="${esc(url)}" style="display:inline-block;margin-top:8px;padding:12px 24px;background:#012816;color:#ffffff;text-decoration:none;border-radius:999px;font-size:15px;font-weight:bold">${esc(button)}</a>
+</td></tr>
+<tr><td style="padding:12px 20px;font-size:12px;color:#8a8474">Sent by TSB Studio, the video tracker of The Skilled Brains.</td></tr>
+</table></td></tr></table></body></html>`;
+}
 
 /** Emails one person from the studio's Google account. Does nothing until that account is connected with permission to send. */
-export async function sendMail(to: string, subject: string, text: string) {
+export async function sendMail(to: string, title: string, lines: string[], url: string, button = "Open TSB Studio") {
   // The address goes into a mail header, so anything that is not a plain address is refused.
   if (!/^[^\s<>,;]+@[^\s<>,;]+$/.test(to)) return false;
   try {
     const h = await googleHeaders();
     if (!h) return false;
+    const part = (type: string, body: string) => [`--tsb`, `Content-Type: ${type}; charset=UTF-8`, "Content-Transfer-Encoding: base64", "", b64(body)].join("\r\n");
     const mime = [
-      `To: ${to}`, `Subject: =?UTF-8?B?${b64(subject)}?=`, "MIME-Version: 1.0",
-      "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", b64(text),
+      `To: ${to}`, `Subject: =?UTF-8?B?${Buffer.from(`TSB Studio: ${title}`, "utf8").toString("base64")}?=`, "MIME-Version: 1.0",
+      'Content-Type: multipart/alternative; boundary="tsb"', "",
+      part("text/plain", `${lines.filter(Boolean).join("\n")}\n\n${button}: ${url}\n\nSent by TSB Studio.`),
+      part("text/html", mailHtml(title, lines, url, button)), "--tsb--",
     ].join("\r\n");
     const r = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
       method: "POST", headers: h, body: JSON.stringify({ raw: Buffer.from(mime).toString("base64url") }),
@@ -55,7 +79,7 @@ export async function tell(sb: Awaited<ReturnType<typeof db>>, people: Member[],
   const dead = await push((data ?? []) as Sub[], msg);
   await Promise.all([
     ...dead.map((endpoint) => sb.rpc("drop_push", { p_endpoint: endpoint })),
-    ...(mail ? people.map((m) => sendMail(m.email, msg.title, `${msg.body}\n\nOpen it: ${msg.url}\n\nSent by TSB Studio.`)) : []),
+    ...(mail ? people.map((m) => sendMail(m.email, msg.title, [msg.body], msg.url, "Open the video")) : []),
   ]);
 }
 
@@ -81,7 +105,7 @@ export async function afterMove(sb: Awaited<ReturnType<typeof db>>, videoId: str
     // Nobody needs an alert about their own click.
     const others = holders.filter((m) => m.id !== (me as Member | null)?.id);
     await tell(sb, others, {
-      title: note ? `Sent back: ${v.title}` : `Your turn: ${s.name}`, body: note ?? v.title, url: `${origin}/videos/${v.id}`,
+      title: note ? `Sent back: ${v.title}` : `Your turn: ${s.name}`, body: note ? `What to fix: ${note.replace(/^Sent back: /, "")}` : v.title, url: `${origin}/videos/${v.id}`,
     }, !!note);
   } catch (e) { console.error("alerts failed:", e); /* the notice inside the tool is still there */ }
 }
