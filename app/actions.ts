@@ -20,7 +20,11 @@ async function run(back: string, fn: string, args: Record<string, unknown>) {
 export async function signInGoogle() {
   const origin = (await headers()).get("origin");
   const sb = await db();
-  const { data, error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${origin}/auth/callback` } });
+  const { data, error } = await sb.auth.signInWithOAuth({ provider: "google", options: {
+    redirectTo: `${origin}/auth/callback`,
+    // Always show Google's account list: on a shared computer the wrong account would otherwise be picked silently.
+    queryParams: { prompt: "select_account" },
+  } });
   if (error || !data.url) redirect(`/login?error=${encodeURIComponent(error?.message ?? "Google sign-in is not set up")}`);
   redirect(data.url);
 }
