@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/supabase";
-import { nudge } from "@/lib/nudge";
+import { removeEvent, syncCalendar } from "@/lib/calendar";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const idOrNull = (f: FormData, k: string) => str(f, k) || null;
@@ -69,6 +69,7 @@ export async function createVideo(f: FormData) {
     p_writer: idOrNull(f, "writer_id"), p_presenter: idOrNull(f, "presenter_id"), p_editor: idOrNull(f, "editor_id"),
     p_designer: idOrNull(f, "designer_id"), p_heavy: f.get("heavy") === "on",
   });
+  await syncCalendar(await db(), String(id), (await headers()).get("origin") ?? "");
   redirect(`/videos/${id}`);
 }
 
@@ -91,6 +92,7 @@ export async function savePlan(f: FormData) {
     },
   });
   if (str(f, "planned")) await run(back, "move_date", { p_video: str(f, "id"), p_date: str(f, "planned") });
+  await syncCalendar(await db(), str(f, "id"), (await headers()).get("origin") ?? "");
   redirect(back);
 }
 
@@ -102,7 +104,7 @@ export async function advance(f: FormData) {
   const n = Number(str(f, "count"));
   const checks = Array.from({ length: n }, (_, i) => f.get(`c${i}`) === "on");
   await run(back, "advance", { p_video: str(f, "id"), p_checks: checks });
-  await nudge(await db(), str(f, "id"), (await headers()).get("origin") ?? "");
+  await syncCalendar(await db(), str(f, "id"), (await headers()).get("origin") ?? "");
   redirect(back);
 }
 
@@ -112,7 +114,7 @@ export async function reject(f: FormData) {
     p_video: str(f, "id"), p_origin: str(f, "origin"), p_return: str(f, "return"), p_class: str(f, "class"),
     p_issue: str(f, "issue"), p_ref: str(f, "ref"), p_fix: str(f, "fix") || str(f, "issue"), p_deadline: idOrNull(f, "deadline"),
   });
-  await nudge(await db(), str(f, "id"), (await headers()).get("origin") ?? "", str(f, "issue"));
+  await syncCalendar(await db(), str(f, "id"), (await headers()).get("origin") ?? "", `Sent back: ${str(f, "issue")}`, idOrNull(f, "deadline"));
   redirect(back);
 }
 
@@ -131,7 +133,14 @@ export async function removeMember(f: FormData) {
   redirect("/team");
 }
 
+export async function setCalendarSync(f: FormData) {
+  await run("/settings", "set_calendar_sync", { p_on: f.get("on") === "on" });
+  redirect("/settings");
+}
+
 export async function deleteVideo(f: FormData) {
+  const { data } = await (await db()).from("videos").select("calendar_event_id").eq("id", str(f, "id")).single();
+  await removeEvent(data?.calendar_event_id ?? null);
   await run(`/videos/${str(f, "id")}`, "delete_video", { p_video: str(f, "id") });
   redirect("/board");
 }

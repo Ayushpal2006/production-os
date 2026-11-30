@@ -177,4 +177,18 @@ do $$ begin
   -- This test channel still has the first step list; the column exists and new channels get the day counts.
   assert (select count(*) from information_schema.columns where table_name = 'stages' and column_name = 'days_before') = 1;
 end $$;
+\i supabase/migrations/0008_calendar.sql
+set role authenticated;
+do $$
+declare vid uuid := (select id from videos limit 1);
+begin
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000002', false);
+  perform set_calendar_sync(false);
+  assert not (me()).calendar_sync;
+  perform set_calendar_event(vid, 'evt1');
+  assert (select calendar_event_id from videos where id = vid) = 'evt1';
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000004', false);
+  perform pg_temp.fails(format($q$select set_calendar_event(%L, 'x')$q$, vid), 'not');
+end $$;
+reset role;
 select 'ALL GATE TESTS PASSED' as result;

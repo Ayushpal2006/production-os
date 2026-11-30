@@ -1,10 +1,11 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Playfair_Display } from "next/font/google";
 import "./globals.css";
 
 const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"], weight: "700" });
 
-export const metadata: Metadata = { title: "TSB Studio", description: "Video production tracker for The Skilled Brains" };
+export const metadata: Metadata = { title: "TSB Studio", description: "Video production tracker for The Skilled Brains", appleWebApp: { capable: true, title: "TSB Studio", statusBarStyle: "default" } };
+export const viewport: Viewport = { themeColor: "#faf6ec", viewportFit: "cover" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
