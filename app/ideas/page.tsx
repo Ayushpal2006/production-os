@@ -19,14 +19,14 @@ export default async function Ideas({ searchParams }: PageProps<"/ideas">) {
       <p className="muted mt-1">Anyone can drop an idea here. {canPlan ? "Pick a date and it becomes a video on the calendar." : "The project manager or a writer turns it into a video."}</p>
       <Alert error={typeof error === "string" ? error : undefined} />
 
-      <form action={addIdea} className="card mt-6 grid gap-3 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
+      <form action={addIdea} className="card mt-6 grid gap-3 sm:grid-cols-[1fr_10rem] sm:items-end">
         {channels?.length === 1
           ? <input type="hidden" name="channel" value={channels[0].id} />
-          : <div className="sm:col-span-3"><label htmlFor="channel">Channel</label><select id="channel" name="channel">{channels?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>}
+          : <div className="sm:col-span-2"><label htmlFor="channel">Channel</label><select id="channel" name="channel">{channels?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>}
         <div><label htmlFor="title">New idea</label><input id="title" name="title" required placeholder="Working title" /></div>
         <div><label htmlFor="kind">Type</label><select id="kind" name="kind"><option value="long">Long video</option><option value="short">Short</option></select></div>
-        <button className="btn">Add</button>
-        <div className="sm:col-span-3"><label htmlFor="note">Note (optional)</label><input id="note" name="note" placeholder="Angle, reference link, why now" /></div>
+        <div className="sm:col-span-2"><label htmlFor="note">Note (optional)</label><input id="note" name="note" placeholder="Angle, reference link, why now" /></div>
+        <button className="btn sm:col-span-2 sm:justify-self-start">Add idea</button>
       </form>
 
       {!list.length && <p className="card mt-4 text-sm text-slate-600">No ideas yet. Add the first one above.</p>}
