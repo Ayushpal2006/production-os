@@ -48,6 +48,16 @@ export async function setup(f: FormData) {
   redirect("/");
 }
 
+export async function approveRequest(f: FormData) {
+  await run("/team", "approve_request", { p_user: str(f, "user"), p_name: str(f, "name"), p_role: str(f, "role") });
+  redirect("/team");
+}
+
+export async function declineRequest(f: FormData) {
+  await run("/team", "decline_request", { p_user: str(f, "user") });
+  redirect("/team");
+}
+
 export async function addMember(f: FormData) {
   await run("/team", "add_member", { p_email: str(f, "email"), p_name: str(f, "name"), p_role: str(f, "role") });
   redirect("/team");

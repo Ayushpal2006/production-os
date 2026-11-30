@@ -148,4 +148,27 @@ begin
   assert (select live_url from videos where id = vid) = 'https://youtu.be/x';
 end $$;
 reset role;
+
+-- Approval first: a stranger becomes a request, sees nothing, and gets in only when the PM approves with a role.
+\i supabase/migrations/0006_join_requests.sql
+insert into auth.users values ('00000000-0000-0000-0000-000000000009', 'new@x.in');
+set role authenticated;
+do $$
+begin
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000009', false);
+  perform join_or_create('', '', 'New Person');
+  perform join_or_create('', '', 'New Person');
+  assert (me()).id is null and (select count(*) from join_requests) = 1 and (select count(*) from videos) = 0;
+  perform pg_temp.fails($q$select approve_request('00000000-0000-0000-0000-000000000009', '', 'editor')$q$, 'Only the PM');
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000002', false);
+  perform pg_temp.fails($q$select approve_request('00000000-0000-0000-0000-000000000009', '', 'editor')$q$, 'Only the PM');
+  assert (select count(*) from join_requests) = 0;
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false);
+  assert (select count(*) from join_requests) = 1;
+  assert (select count(*) from notifications where body like 'New Person wants to join%') = 1;
+  perform approve_request('00000000-0000-0000-0000-000000000009', '', 'editor');
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000009', false);
+  assert (me()).role = 'editor' and (select count(*) from join_requests) = 0 and (select count(*) from videos) > 0;
+end $$;
+reset role;
 select 'ALL GATE TESTS PASSED' as result;

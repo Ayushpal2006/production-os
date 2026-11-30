@@ -1,5 +1,5 @@
 import { session, type Member, type Role } from "@/lib/supabase";
-import { addMember, removeMember, updateMember } from "../actions";
+import { addMember, approveRequest, declineRequest, removeMember, updateMember } from "../actions";
 import { Alert, RoleChip, Shell, roleName } from "../ui";
 
 const roles = Object.keys(roleName) as Role[];
@@ -13,15 +13,39 @@ export default async function Team({ searchParams }: PageProps<"/team">) {
   const { data } = await sb.from("members").select("*").order("name");
   const members = (data ?? []) as (Member & { user_id: string | null })[];
   const pm = me.role === "pm";
+  const { data: waiting } = pm ? await sb.from("join_requests").select("user_id, name, email").order("created_at") : { data: [] };
   return (
     <Shell me={me}>
       <h1>Team</h1>
       <p className="muted mt-1">{members.length} {members.length === 1 ? "person" : "people"}. Each person signs in with the email shown here. The role is their main job; on any video you can still give anyone any task.</p>
       <Alert error={typeof error === "string" ? error : undefined} />
 
+      {!!waiting?.length && (
+        <section className="card mt-6 border-amber-300 bg-amber-50">
+          <h2>Waiting for you ({waiting.length})</h2>
+          <p className="muted">These people signed in. They see nothing until you choose a role and let them in.</p>
+          <ul className="mt-3 space-y-3">
+            {waiting.map((w) => (
+              <li key={w.user_id} className="rounded-2xl bg-white p-4">
+                <form action={approveRequest} className="grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
+                  <input type="hidden" name="user" value={w.user_id} />
+                  <div><label htmlFor={`n_${w.user_id}`}>{w.email}</label><input id={`n_${w.user_id}`} name="name" defaultValue={w.name} required /></div>
+                  <div><label htmlFor={`r_${w.user_id}`}>Role</label><RoleSelect id={`r_${w.user_id}`} /></div>
+                  <button className="btn">Let them in</button>
+                </form>
+                <form action={declineRequest} className="mt-2">
+                  <input type="hidden" name="user" value={w.user_id} />
+                  <button className="text-sm font-bold text-red-700 underline">Not on my team</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {pm && (
         <form action={addMember} className="card mt-6 grid gap-3 sm:grid-cols-[1fr_1fr_12rem_auto] sm:items-end">
-          <h2 className="sm:col-span-4">Add a person</h2>
+          <h2 className="sm:col-span-4">Add a person before they sign in (optional)</h2>
           <div><label htmlFor="name">Name</label><input id="name" name="name" required /></div>
           <div><label htmlFor="email">Email they sign in with</label><input id="email" name="email" type="email" required /></div>
           <div><label htmlFor="role">Role</label><RoleSelect id="role" /></div>
