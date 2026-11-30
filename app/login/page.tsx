@@ -7,7 +7,7 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
     <main className="mx-auto max-w-sm px-4 py-16">
       <div className="card p-7">
         <img src="/icon.png" alt="The Skilled Brains" width={56} height={56} className="logo mb-5 rounded-2xl" />
-        <h1 className="text-3xl sm:text-3xl">Production OS</h1>
+        <h1 className="text-2xl whitespace-nowrap sm:text-3xl">Production OS</h1>
         <p className="muted mt-1">Sign in with the email your manager added.</p>
         <Alert error={typeof error === "string" ? error : undefined} />
         {sent && <p className="my-4 rounded-lg bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">Check your email and tap the sign-in link.</p>}
