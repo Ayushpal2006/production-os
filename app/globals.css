@@ -39,3 +39,9 @@ h2 { @apply font-display text-xl font-semibold; }
 .chip { @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold; }
 .muted { @apply text-sm text-slate-500; }
 .num { font-family: var(--font-num); font-weight: 700; line-height: 1; }
+
+/* The logo breathes slowly so the screen feels alive; people who ask for less motion get a still logo. */
+@keyframes breathe { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.08) rotate(-4deg); } }
+.logo { animation: breathe 3.2s ease-in-out infinite; }
+.logo-busy { animation: breathe 0.9s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .logo, .logo-busy { animation: none; } }
