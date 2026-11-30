@@ -2,7 +2,7 @@
 
 Internal tool that runs a YouTube production team: every video moves through fixed stages, each stage has an owner and a checklist, and a checker can send work back to the stage where the mistake was made. Built first for The Skilled Brains; the database already separates organisations and channels.
 
-Status: version 0.1. The database rules are tested (`supabase/test.sql`). The screens build, but have **not** been run against a live Supabase project yet.
+Status: version 0.1. The database rules are tested (`supabase/test.sql`). The screens were run against a live Supabase project on 2026-11-30: sign-in by email link, team setup, new video, hand-over, a blocked gate, a rejection and the log all worked.
 
 ## What version 0.1 does
 
