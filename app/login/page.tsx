@@ -19,6 +19,7 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
           <button className="btn-plain w-full">Email me a sign-in link</button>
         </form>
       </div>
+      <p className="muted mt-4 text-center"><a href="/privacy" className="underline">Privacy</a></p>
     </main>
   );
 }
