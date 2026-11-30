@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/supabase";
 import { setup, signOut } from "../actions";
@@ -23,7 +24,7 @@ export default async function Setup({ searchParams }: PageProps<"/setup">) {
             <p className="mt-3 text-slate-600">
               Your project manager has been told. As soon as they approve you and choose your role, this page opens the studio.
             </p>
-            <a href="/" className="btn mt-6 w-full">Check again</a>
+            <Link href="/" prefetch={false} className="btn mt-6 w-full">Check again</Link>
           </>
         ) : (
           <>
