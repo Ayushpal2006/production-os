@@ -58,3 +58,4 @@ export function holderName(v: Video, s: Stage, members: Member[]) {
 export const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 export const when = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+export const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString();

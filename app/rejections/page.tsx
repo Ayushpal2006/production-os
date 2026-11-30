@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { session, today, type Member, type Stage } from "@/lib/supabase";
+import { daysAgo, session, today, type Member, type Stage } from "@/lib/supabase";
 import { Shell } from "../ui";
 
 export default async function Rejections() {
@@ -15,7 +15,7 @@ export default async function Rejections() {
   const stage = new Map(((st.data ?? []) as Stage[]).map((s) => [s.id, s]));
   const video = new Map((vi.data ?? []).map((v) => [v.id, v]));
   const name = (id: string | null) => members.find((m) => m.id === id)?.name ?? "Process fault";
-  const month = new Date(Date.now() - 30 * 864e5).toISOString();
+  const month = daysAgo(30);
   // Same person, same kind of error, last 30 days: 3 or more means a root-cause talk.
   const tally = new Map<string, number>();
   for (const r of rows) if (r.person_id && r.created_at >= month) tally.set(`${r.person_id}|${r.class}`, (tally.get(`${r.person_id}|${r.class}`) ?? 0) + 1);
