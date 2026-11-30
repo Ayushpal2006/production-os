@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/supabase";
+import { nudge } from "@/lib/nudge";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const idOrNull = (f: FormData, k: string) => str(f, k) || null;
@@ -63,7 +64,7 @@ export async function createVideo(f: FormData) {
 export async function saveWork(f: FormData) {
   const back = `/videos/${str(f, "id")}`;
   const p: Record<string, unknown> = {};
-  for (const k of ["script_url", "footage_url", "review_url"]) if (f.has(k)) p[k] = str(f, k);
+  for (const k of ["script_url", "footage_url", "review_url", "live_url"]) if (f.has(k)) p[k] = str(f, k);
   if (str(f, "edit_minutes")) p.edit_minutes = Number(str(f, "edit_minutes"));
   await run(back, "update_video", { p_video: str(f, "id"), p });
   redirect(back);
@@ -85,11 +86,12 @@ export async function savePlan(f: FormData) {
 export async function advance(f: FormData) {
   const back = `/videos/${str(f, "id")}`;
   // The link for this step travels with the Done button, so there is one form to fill.
-  const link = ["script_url", "footage_url", "review_url"].find((k) => str(f, k));
+  const link = ["script_url", "footage_url", "review_url", "live_url"].find((k) => str(f, k));
   if (link) await run(back, "update_video", { p_video: str(f, "id"), p: { [link]: str(f, link) } });
   const n = Number(str(f, "count"));
   const checks = Array.from({ length: n }, (_, i) => f.get(`c${i}`) === "on");
   await run(back, "advance", { p_video: str(f, "id"), p_checks: checks });
+  await nudge(await db(), str(f, "id"), (await headers()).get("origin") ?? "");
   redirect(back);
 }
 
@@ -99,6 +101,7 @@ export async function reject(f: FormData) {
     p_video: str(f, "id"), p_origin: str(f, "origin"), p_return: str(f, "return"), p_class: str(f, "class"),
     p_issue: str(f, "issue"), p_ref: str(f, "ref"), p_fix: str(f, "fix") || str(f, "issue"), p_deadline: idOrNull(f, "deadline"),
   });
+  await nudge(await db(), str(f, "id"), (await headers()).get("origin") ?? "", str(f, "issue"));
   redirect(back);
 }
 

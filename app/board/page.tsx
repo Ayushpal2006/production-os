@@ -24,7 +24,7 @@ export default async function Board({ searchParams }: PageProps<"/board">) {
         {p.stages.filter((s) => s.kind === kind).map((s) => {
           const here = p.videos.filter((v) => v.stage_id === s.id);
           return (
-            <section key={s.id} className={`w-64 shrink-0 snap-start rounded-xl p-2 ${s.is_check ? "bg-indigo-50" : "bg-slate-200/60"}`}>
+            <section key={s.id} className={`min-w-44 flex-1 snap-start rounded-2xl p-2 ${s.is_check ? "bg-indigo-50" : "bg-slate-200/60"}`}>
               <h2 className="flex items-baseline justify-between px-1 text-sm">
                 <span>{s.pos}. {s.name}</span>
                 <span className="font-normal text-slate-500">{here.length}</span>

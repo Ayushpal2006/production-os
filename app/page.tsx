@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { holds, pipeline, session, today } from "@/lib/supabase";
+import { holderName, holds, pipeline, session, today } from "@/lib/supabase";
 import { markRead } from "./actions";
 import { Alert, Shell, VideoCard } from "./ui";
 
@@ -11,6 +11,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
     sb.from("notifications").select("id, body, video_id").is("read_at", null).order("id", { ascending: false }).limit(20),
   ]);
   const mine = p.videos.filter((v) => !p.live(v) && holds(me, v, p.stageOf.get(v.stage_id)!));
+  const others = p.videos.filter((v) => !p.live(v) && !mine.includes(v));
   const facts = [
     ["Late", p.videos.filter(p.late).length, "Past the planned publish date"],
     ["Sent back, not fixed", p.open.length, "Waiting for a correction"],
@@ -55,6 +56,18 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
           </p>
         )}
       </section>
+
+      {(me.role === "pm" || me.role === "lead") && !!others.length && (
+        <section className="mt-8">
+          <h2>With the team</h2>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {others.map((v) => {
+              const s = p.stageOf.get(v.stage_id)!;
+              return <VideoCard key={v.id} v={v} stage={s} holder={holderName(v, s, p.members)} late={p.late(v)} sentBack={p.sentBack.has(v.id)} />;
+            })}
+          </div>
+        </section>
+      )}
 
       <section className="mt-8">
         <h2>Team health</h2>

@@ -30,7 +30,7 @@ export default async function Calendar() {
   return (
     <Shell me={me}>
       <h1>Calendar</h1>
-      <p className="muted mt-1">The next four weeks by planned publish date. A day with no long video is marked.</p>
+      <p className="muted mt-1">The next four weeks by planned publish date. In the coming week, a day with no long video is marked.</p>
       {!!lateOnes.length && (
         <section className="card mt-4 border-red-300 bg-red-50">
           <h2 className="text-red-800">Late ({lateOnes.length})</h2>
@@ -38,9 +38,10 @@ export default async function Calendar() {
         </section>
       )}
       <ol className="mt-4 grid gap-2 sm:grid-cols-7">
-        {days.map((d) => {
+        {days.map((d, i) => {
           const here = p.videos.filter((v) => v.planned_publish === d);
-          const noLong = !here.some((v) => v.kind === "long");
+          // Only the coming week is flagged; four weeks of warnings is noise.
+          const noLong = i < 7 && !here.some((v) => v.kind === "long");
           return (
             <li key={d} className={`card flex gap-3 p-2 sm:min-h-28 sm:flex-col sm:gap-1 ${d === start ? "border-indigo-500" : ""}`}>
               <p className="w-16 shrink-0 text-xs font-semibold text-slate-500 sm:w-auto">

@@ -12,9 +12,9 @@ const classes = [
   ["broken_sop", "The process itself is wrong (nobody's error)"],
   ["technical_failure", "Technical failure (nobody's error)"],
 ];
-const links = [["script_url", "Script"], ["footage_url", "Raw footage"], ["review_url", "Edit for review"]] as const;
+const links = [["script_url", "Script"], ["footage_url", "Raw footage"], ["review_url", "Edit for review"], ["live_url", "Published video"]] as const;
 const fieldName: Record<string, string> = {
-  script_url: "the script link", footage_url: "the raw footage link", review_url: "the review link",
+  script_url: "the script link", footage_url: "the raw footage link", review_url: "the review link", live_url: "the YouTube link of the uploaded video",
   edit_minutes: "your edit minutes", planned_publish: "the publish date",
 };
 
@@ -112,7 +112,17 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
           {next && !canAct && (
             <p className="card text-sm text-slate-600">This step is with {holderName(v, s, members)}. Only they or the project manager can move it on.</p>
           )}
-          {!next && <p className="card border-emerald-300 bg-emerald-50 font-semibold text-emerald-900">This video is live.</p>}
+          {!next && (
+            <p className="card border-emerald-300 bg-emerald-50 font-semibold text-emerald-900">
+              This video is published. {v.live_url && <a className="underline" href={v.live_url} target="_blank" rel="noreferrer">Watch it</a>}
+            </p>
+          )}
+          {next && pm && !holds(me, v, s) && (
+            <a className="btn-plain w-full sm:w-auto" target="_blank" rel="noreferrer"
+              href={`https://wa.me/?text=${encodeURIComponent(`${holderName(v, s, members)}, "${v.title}" is waiting for you at step ${s.name}. Open Production OS and finish it.`)}`}>
+              Remind on WhatsApp
+            </a>
+          )}
 
           {s.is_check && canAct && (
             <details className="card border-red-200">

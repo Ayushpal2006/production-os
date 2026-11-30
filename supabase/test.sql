@@ -136,4 +136,16 @@ begin
   perform pg_temp.fails($q$select seed_stages(gen_random_uuid())$q$, 'permission denied');
 end $$;
 reset role;
+
+-- The published link: the final review cannot be approved without it. (The channel has a video, so its steps stay as they were.)
+\i supabase/migrations/0005_live_link.sql
+set role authenticated;
+do $$
+declare vid uuid := (select id from videos where title = 'Simple');
+begin
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false);
+  perform update_video(vid, '{"live_url": "https://youtu.be/x"}');
+  assert (select live_url from videos where id = vid) = 'https://youtu.be/x';
+end $$;
+reset role;
 select 'ALL GATE TESTS PASSED' as result;
