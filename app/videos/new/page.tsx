@@ -9,19 +9,25 @@ export default async function NewVideo({ searchParams }: PageProps<"/videos/new"
   return (
     <Shell me={me}>
       <h1>New video</h1>
+      <p className="muted mt-1">Only the title is needed. People and the date can be added later.</p>
       <Alert error={typeof error === "string" ? error : undefined} />
       <form action={createVideo} className="card mt-4 grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2"><label htmlFor="title">Working title</label><input id="title" name="title" required /></div>
-        <div>
-          <label htmlFor="channel">Channel</label>
-          <select id="channel" name="channel">{(ch.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-        </div>
+        {/* One channel: nothing to choose, so the field is not shown. */}
+        {(ch.data ?? []).length === 1
+          ? <input type="hidden" name="channel" value={ch.data![0].id} />
+          : (
+            <div>
+              <label htmlFor="channel">Channel</label>
+              <select id="channel" name="channel">{(ch.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+            </div>
+          )}
         <div>
           <label htmlFor="kind">Type</label>
           <select id="kind" name="kind"><option value="long">Long video</option><option value="short">Short</option></select>
         </div>
         <div><label htmlFor="planned">Planned publish date</label><input id="planned" name="planned" type="date" /></div>
-        <label className="flex items-center gap-2 self-end pb-2"><input type="checkbox" name="heavy" /> Heavy edit (flagship)</label>
+        <label className="flex items-center gap-2 self-end pb-2"><input type="checkbox" name="heavy" /> Big video that needs extra edit time</label>
         <People members={(mb.data ?? []) as Member[]} />
         <button className="btn sm:col-span-2">Add video</button>
       </form>

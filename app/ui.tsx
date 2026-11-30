@@ -62,19 +62,24 @@ export const shortDate = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /** One person can do several jobs (a co-founder who presents, a senior editor who shoots), so every slot lists everyone. */
+const does = { writer: "Writes the script.", presenter: "The person on camera who shoots it. A Short has no shoot step.", editor: "Edits the video.", designer: "Makes the thumbnail. Optional." } as const;
+
 export function People({ members, v }: { members: Member[]; v?: Record<string, unknown> }) {
   const fits = (m: Member, role: Role) => m.role === role || (role === "editor" && m.role === "senior_editor");
+  // The thumbnail field shows only once a designer is on the team (or one is already set on this video).
+  const roles = (["writer", "presenter", "editor", "designer"] as const).filter((r) => r !== "designer" || v?.designer_id || members.some((m) => m.role === "designer"));
   return (
     <>
-      {(["writer", "presenter", "editor", "designer"] as const).map((role) => (
+      {roles.map((role) => (
         <div key={role}>
           <label htmlFor={role}>{roleName[role]} for this video</label>
-          <select id={role} name={`${role}_id`} defaultValue={String(v?.[`${role}_id`] ?? "")}>
+          <select id={role} name={`${role}_id`} defaultValue={String(v?.[`${role}_id`] ?? "")} aria-describedby={`${role}-does`}>
             <option value="">Not assigned</option>
             {[...members].sort((a, b) => Number(fits(b, role)) - Number(fits(a, role))).map((m) => (
               <option key={m.id} value={m.id}>{m.name} ({roleName[m.role]})</option>
             ))}
           </select>
+          <p id={`${role}-does`} className="mt-1 text-xs text-slate-500">{does[role]}</p>
         </div>
       ))}
     </>

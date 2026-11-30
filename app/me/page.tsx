@@ -1,4 +1,5 @@
 import { WINDOW_DAYS, loadScores, numbers } from "@/lib/people";
+import { guideFor } from "@/lib/guide";
 import { session, type Role } from "@/lib/supabase";
 import { RoleChip, Shell } from "../ui";
 
@@ -44,7 +45,7 @@ export default async function MyRole() {
             {mySteps.map((s) => (
               <li key={s.id}>
                 <span className="font-bold">{s.name}</span> <span className="text-slate-500">({s.kind === "long" ? "long video" : "Short"}, due {s.days_before} day{s.days_before === 1 ? "" : "s"} before publishing)</span>{" "}
-                {s.sop_url ? <a className="font-semibold text-indigo-700 underline" href={s.sop_url} target="_blank" rel="noreferrer">How to do it</a> : <span className="text-slate-400">no guide yet</span>}
+                <a className="font-semibold text-indigo-700 underline" href={s.sop_url ?? `/guide?role=${guideFor(s.owner_role) ?? ""}`} target="_blank" rel="noreferrer">How to do it</a>
               </li>
             ))}
           </ul>

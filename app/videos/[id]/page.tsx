@@ -1,4 +1,5 @@
 import { headers } from "next/headers";
+import { guideFor } from "@/lib/guide";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { holderName, holds, session, stepDue, today, when, type Member, type Stage, type Video } from "@/lib/supabase";
@@ -94,7 +95,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
               <input type="hidden" name="id" value={v.id} />
               <input type="hidden" name="count" value={s.checklist.length} />
               <h2>{s.is_check ? "Check it" : `Your step: ${s.name}`}</h2>
-              {s.sop_url && <a className="mt-1 inline-block text-sm font-semibold text-indigo-700 underline" href={s.sop_url} target="_blank" rel="noreferrer">How to do this step</a>}
+              {(s.sop_url || guideFor(s.owner_role)) && <a className="mt-1 inline-block text-sm font-semibold text-indigo-700 underline" href={s.sop_url ?? `/guide?role=${guideFor(s.owner_role)}`} target="_blank" rel="noreferrer">How to do this step</a>}
               {linkField && (
                 <div className="mt-3">
                   <label htmlFor={`do_${linkField}`}>Paste {fieldName[linkField]}</label>

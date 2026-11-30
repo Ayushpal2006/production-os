@@ -29,6 +29,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
       </p>
       <Alert error={typeof error === "string" ? error : undefined} />
       <nav aria-label="More" className="mt-4 flex flex-wrap gap-2">
+        <Link href="/guide" className="btn-plain min-h-10 px-4 py-2 text-sm">Learn your role</Link>
         <Link href="/me" className="btn-plain min-h-10 px-4 py-2 text-sm">My role and numbers</Link>
         <Link href="/ideas" className="btn-plain min-h-10 px-4 py-2 text-sm">Idea bank</Link>
         {(me.role === "pm" || me.role === "lead") && <Link href="/score" className="btn-plain min-h-10 px-4 py-2 text-sm">Scorecard</Link>}
