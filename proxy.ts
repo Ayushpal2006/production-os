@@ -14,7 +14,8 @@ export async function proxy(request: NextRequest) {
       },
     },
   });
-  const { data: { user } } = await sb.auth.getUser();
+  // getClaims checks the token locally when it can, which saves a network call on every click.
+  const user = (await sb.auth.getClaims()).data?.claims;
   const open = ["/login", "/auth", "/privacy"].some((p) => request.nextUrl.pathname.startsWith(p));
   if (!user && !open) return NextResponse.redirect(new URL("/login", request.url));
   return response;

@@ -31,8 +31,7 @@ export async function db() {
 /** Signed-in member, or a redirect to login / setup. */
 export async function session() {
   const sb = await db();
-  const { data: { user } } = await sb.auth.getUser();
-  if (!user) redirect("/login");
+  // The database verifies the token itself. /setup sends signed-out visitors on to /login.
   const { data } = await sb.rpc("me");
   const me = data as Member | null;
   if (!me?.id) redirect("/setup");
