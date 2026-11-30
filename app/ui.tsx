@@ -59,15 +59,17 @@ export function VideoCard({ v, stage, holder, late, sentBack }: { v: Video; stag
 export const shortDate = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 
+/** One person can do several jobs (a co-founder who presents, a senior editor who shoots), so every slot lists everyone. */
 export function People({ members, v }: { members: Member[]; v?: Record<string, unknown> }) {
+  const fits = (m: Member, role: Role) => m.role === role || (role === "editor" && m.role === "senior_editor");
   return (
     <>
       {(["writer", "presenter", "editor", "designer"] as const).map((role) => (
         <div key={role}>
-          <label htmlFor={role}>{roleName[role]}</label>
+          <label htmlFor={role}>{roleName[role]} for this video</label>
           <select id={role} name={`${role}_id`} defaultValue={String(v?.[`${role}_id`] ?? "")}>
             <option value="">Not assigned</option>
-            {members.filter((m) => m.role === role || m.role === "lead" || m.role === "pm" || (role === "editor" && m.role === "senior_editor")).map((m) => (
+            {[...members].sort((a, b) => Number(fits(b, role)) - Number(fits(a, role))).map((m) => (
               <option key={m.id} value={m.id}>{m.name} ({roleName[m.role]})</option>
             ))}
           </select>

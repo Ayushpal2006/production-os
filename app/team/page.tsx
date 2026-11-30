@@ -16,7 +16,7 @@ export default async function Team({ searchParams }: PageProps<"/team">) {
   return (
     <Shell me={me}>
       <h1>Team</h1>
-      <p className="muted mt-1">{members.length} {members.length === 1 ? "person" : "people"}. Each person signs in with the email shown here.</p>
+      <p className="muted mt-1">{members.length} {members.length === 1 ? "person" : "people"}. Each person signs in with the email shown here. The role is their main job; on any video you can still give anyone any task.</p>
       <Alert error={typeof error === "string" ? error : undefined} />
 
       {pm && (
