@@ -119,7 +119,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
               This video is published. {v.live_url && <a className="underline" href={v.live_url} target="_blank" rel="noreferrer">Watch it</a>}
             </p>
           )}
-          {next && pm && !holds(me, v, s) && (
+          {next && pm && !holds(me, v, s) && members.some((m) => holds(m, v, s)) && (
             <a className="btn-plain w-full sm:w-auto" target="_blank" rel="noreferrer"
               href={`https://wa.me/?text=${encodeURIComponent(`${holderName(v, s, members)}, "${v.title}" is waiting for you at step ${s.name}. Open it: https://${host}/videos/${v.id}`)}`}>
               Remind on WhatsApp
