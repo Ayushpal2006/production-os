@@ -10,11 +10,12 @@ Status: version 0.1. The database rules are tested (`supabase/test.sql`). The sc
 |---|---|
 | Board (`/`) | Notices for you, four exception counts, videos waiting on you, the whole pipeline by stage for long videos and Shorts |
 | Video (`/videos/<id>`) | Stage, owner, links, human edit minutes, the stage checklist, "send back" form at check stages, rejection records, full history |
+| Calendar (`/calendar`) | Next 28 days by planned publish date, overdue list, days with no long video marked |
 | New video (`/videos/new`) | PM or writer adds a video and assigns people |
 | Rejections (`/rejections`) | Error log, repeat-error warnings (3 of the same kind by one person in 30 days), escaped-gate flag |
 | Team (`/team`) | PM adds people by Google email and role |
 
-Not built yet: calendar, scorecards and reports, email alerts, YouTube analytics, editing the stages and checklists from the screen (they are seeded in SQL).
+Not built yet: shoot and edit calendars, scorecards and reports, email alerts, YouTube analytics, editing the stages and checklists from the screen (they are seeded in SQL).
 
 ## How the rules are enforced
 

@@ -7,6 +7,7 @@ export function Shell({ me, children }: { me: Member; children: React.ReactNode 
     <div className="mx-auto max-w-5xl px-4 pb-16">
       <nav className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-stone-200 py-3 text-sm font-semibold">
         <Link href="/" className="text-emerald-900">Board</Link>
+        <Link href="/calendar">Calendar</Link>
         <Link href="/videos/new">New video</Link>
         <Link href="/rejections">Rejections</Link>
         {me.role === "pm" && <Link href="/team">Team</Link>}
