@@ -16,9 +16,9 @@ export async function proxy(request: NextRequest) {
   });
   // getClaims checks the token locally when it can, which saves a network call on every click.
   const user = (await sb.auth.getClaims()).data?.claims;
-  const open = ["/login", "/auth", "/privacy"].some((p) => request.nextUrl.pathname.startsWith(p));
+  const open = ["/login", "/auth", "/privacy", "/api/cron"].some((p) => request.nextUrl.pathname.startsWith(p));
   if (!user && !open) return NextResponse.redirect(new URL("/login", request.url));
   return response;
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.png|icon-192.png|icon-512.png|apple-icon.png|manifest.webmanifest).*)"] };
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.png|icon-192.png|icon-512.png|apple-icon.png|sw.js|manifest.webmanifest).*)"] };

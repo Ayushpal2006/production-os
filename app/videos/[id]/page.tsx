@@ -13,7 +13,7 @@ const classes = [
   ["broken_sop", "The process itself is wrong (nobody's error)"],
   ["technical_failure", "Technical failure (nobody's error)"],
 ];
-const links = [["script_url", "Script"], ["footage_url", "Raw footage"], ["review_url", "Edit for review"], ["live_url", "Published video"]] as const;
+const links = [["script_url", "Script"], ["footage_url", "Raw footage"], ["review_url", "Edit for review"], ["live_url", "Published video"], ["thumbnail_url", "Thumbnail"]] as const;
 const fieldName: Record<string, string> = {
   script_url: "the script link", footage_url: "the raw footage link", review_url: "the review link", live_url: "the YouTube link of the uploaded video",
   edit_minutes: "your edit minutes", planned_publish: "the publish date",
@@ -47,6 +47,8 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
   const linkField = links.map(([k]) => k).find((k) => k === s.requires);
   const due = next ? stepDue(v, s) : null;
   const late = !!due && due < today();
+  // The thumbnail link is the one field the designer may fill, at any step.
+  const canEdit = (k: string) => canAct || (k === "thumbnail_url" && v.designer_id === me.id);
   const openFixes = (rj.data ?? []).filter((r) => !r.fixed_at);
 
   return (
@@ -92,6 +94,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
               <input type="hidden" name="id" value={v.id} />
               <input type="hidden" name="count" value={s.checklist.length} />
               <h2>{s.is_check ? "Check it" : `Your step: ${s.name}`}</h2>
+              {s.sop_url && <a className="mt-1 inline-block text-sm font-semibold text-indigo-700 underline" href={s.sop_url} target="_blank" rel="noreferrer">How to do this step</a>}
               {linkField && (
                 <div className="mt-3">
                   <label htmlFor={`do_${linkField}`}>Paste {fieldName[linkField]}</label>
@@ -190,14 +193,14 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
                 <label htmlFor={k}>
                   {label} {v[k] && <a className="font-semibold text-indigo-700 underline" href={v[k]!} target="_blank" rel="noreferrer">open</a>}
                 </label>
-                <input id={k} name={k} type="url" placeholder="Paste the link" defaultValue={v[k] ?? ""} disabled={!canAct} />
+                <input id={k} name={k} type="url" placeholder="Paste the link" defaultValue={v[k] ?? ""} disabled={!canEdit(k)} />
               </div>
             ))}
             <div>
               <label htmlFor="edit_minutes">Minutes you spent editing (optional)</label>
               <input id="edit_minutes" name="edit_minutes" type="number" min={1} defaultValue={v.edit_minutes ?? ""} disabled={!canAct} />
             </div>
-            {canAct && <button className="btn-plain w-full">Save</button>}
+            {canEdit("thumbnail_url") && <button className="btn-plain w-full">Save</button>}
           </form>
 
           {pm && (

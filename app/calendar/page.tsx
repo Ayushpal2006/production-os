@@ -29,7 +29,10 @@ export default async function Calendar() {
 
   return (
     <Shell me={me}>
-      <h1>Calendar</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1>Calendar</h1>
+        <Link href="/ideas" className="btn-plain min-h-10 px-4 py-2 text-sm">Idea bank: plan from ideas</Link>
+      </div>
       <p className="muted mt-1">The next four weeks by planned publish date. In the coming week, a day with no long video is marked.</p>
       {!!lateOnes.length && (
         <section className="card mt-4 border-red-300 bg-red-50">

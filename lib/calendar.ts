@@ -1,15 +1,17 @@
-import { holds, stepDue, today, type Member, type Stage, type Video, type db } from "./supabase";
+import { stepDue, today, type Member, type Stage, type Video, type db } from "./supabase";
 
 const env = () => ({
   id: process.env.GOOGLE_CLIENT_ID, secret: process.env.GOOGLE_CLIENT_SECRET, refresh: process.env.GOOGLE_CALENDAR_REFRESH_TOKEN,
 });
-/** Calendar invites are off until all three values are set on the server. */
+/** Calendar invites and email are off until all three values are set on the server. */
 export const calendarReady = () => Object.values(env()).every(Boolean);
 export const calendarCanConnect = () => !!(env().id && env().secret);
 
 const api = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 
-async function headers() {
+/** Request headers for the studio's Google account, or null when it is not connected. */
+export async function googleHeaders() {
+  if (!calendarReady()) return null;
   const e = env();
   const r = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -20,36 +22,29 @@ async function headers() {
 }
 
 export async function removeEvent(eventId: string | null) {
-  if (!eventId || !calendarReady()) return;
+  if (!eventId) return;
   try {
-    const h = await headers();
+    const h = await googleHeaders();
     if (h) await fetch(`${api}/${eventId}?sendUpdates=all`, { method: "DELETE", headers: h });
   } catch { /* an orphan event is harmless */ }
 }
 
 /**
  * Puts the video's current step in the calendar of whoever holds it, on the step's due date, and removes the previous step's event.
- * Google emails the invite, so this is also the "your turn" alert. A calendar failure never blocks the hand-over.
+ * Google emails the invite, so this is also the "your turn" email. A calendar failure never blocks the hand-over.
  */
-export async function syncCalendar(sb: Awaited<ReturnType<typeof db>>, videoId: string, origin: string, note?: string, day?: string | null) {
-  if (!calendarReady()) return;
+export async function syncCalendar(
+  sb: Awaited<ReturnType<typeof db>>, v: Video & { calendar_event_id?: string | null }, s: Stage,
+  holders: (Member & { calendar_sync?: boolean })[], origin: string, note?: string, day?: string | null,
+) {
   try {
-    const { data } = await sb.from("videos").select("*").eq("id", videoId).single();
-    const v = data as (Video & { calendar_event_id: string | null }) | null;
-    if (!v) return;
-    const [{ data: stages }, { data: members }] = await Promise.all([
-      sb.from("stages").select("*").eq("channel_id", v.channel_id).eq("kind", v.kind).order("pos"),
-      sb.from("members").select("*"),
-    ]);
-    const all = (stages ?? []) as Stage[];
-    const s = all.find((x) => x.id === v.stage_id)!;
-    const h = await headers();
+    const h = await googleHeaders();
     if (!h) return;
     if (v.calendar_event_id) await fetch(`${api}/${v.calendar_event_id}?sendUpdates=none`, { method: "DELETE", headers: h });
 
     let eventId: string | null = null;
-    const to = ((members ?? []) as (Member & { calendar_sync: boolean })[]).filter((m) => m.calendar_sync && holds(m, v, s));
-    if (to.length && s.pos < all[all.length - 1].pos) {
+    const to = holders.filter((m) => m.calendar_sync !== false);
+    if (to.length) {
       // A step with no date, or one already overdue, lands on today so the invite still arrives as a nudge.
       const due = day ?? stepDue(v, s);
       const d = due && due > today() ? due : today();

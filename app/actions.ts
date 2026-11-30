@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/supabase";
-import { removeEvent, syncCalendar } from "@/lib/calendar";
+import { removeEvent } from "@/lib/calendar";
+import { afterMove, push, sendMail } from "@/lib/notify";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const idOrNull = (f: FormData, k: string) => str(f, k) || null;
@@ -50,6 +51,8 @@ export async function setup(f: FormData) {
 
 export async function approveRequest(f: FormData) {
   await run("/team", "approve_request", { p_user: str(f, "user"), p_name: str(f, "name"), p_role: str(f, "role") });
+  const origin = (await headers()).get("origin") ?? "";
+  if (str(f, "email")) await sendMail(str(f, "email"), "You are in: TSB Studio", `You can now use TSB Studio.\n\nOpen it: ${origin}`);
   redirect("/team");
 }
 
@@ -69,14 +72,14 @@ export async function createVideo(f: FormData) {
     p_writer: idOrNull(f, "writer_id"), p_presenter: idOrNull(f, "presenter_id"), p_editor: idOrNull(f, "editor_id"),
     p_designer: idOrNull(f, "designer_id"), p_heavy: f.get("heavy") === "on",
   });
-  await syncCalendar(await db(), String(id), (await headers()).get("origin") ?? "");
+  await afterMove(await db(), String(id), (await headers()).get("origin") ?? "");
   redirect(`/videos/${id}`);
 }
 
 export async function saveWork(f: FormData) {
   const back = `/videos/${str(f, "id")}`;
   const p: Record<string, unknown> = {};
-  for (const k of ["script_url", "footage_url", "review_url", "live_url"]) if (f.has(k)) p[k] = str(f, k);
+  for (const k of ["script_url", "footage_url", "review_url", "live_url", "thumbnail_url"]) if (f.has(k)) p[k] = str(f, k);
   if (str(f, "edit_minutes")) p.edit_minutes = Number(str(f, "edit_minutes"));
   await run(back, "update_video", { p_video: str(f, "id"), p });
   redirect(back);
@@ -92,7 +95,7 @@ export async function savePlan(f: FormData) {
     },
   });
   if (str(f, "planned")) await run(back, "move_date", { p_video: str(f, "id"), p_date: str(f, "planned") });
-  await syncCalendar(await db(), str(f, "id"), (await headers()).get("origin") ?? "");
+  await afterMove(await db(), str(f, "id"), (await headers()).get("origin") ?? "");
   redirect(back);
 }
 
@@ -104,7 +107,7 @@ export async function advance(f: FormData) {
   const n = Number(str(f, "count"));
   const checks = Array.from({ length: n }, (_, i) => f.get(`c${i}`) === "on");
   await run(back, "advance", { p_video: str(f, "id"), p_checks: checks });
-  await syncCalendar(await db(), str(f, "id"), (await headers()).get("origin") ?? "");
+  await afterMove(await db(), str(f, "id"), (await headers()).get("origin") ?? "");
   redirect(back);
 }
 
@@ -114,7 +117,7 @@ export async function reject(f: FormData) {
     p_video: str(f, "id"), p_origin: str(f, "origin"), p_return: str(f, "return"), p_class: str(f, "class"),
     p_issue: str(f, "issue"), p_ref: str(f, "ref"), p_fix: str(f, "fix") || str(f, "issue"), p_deadline: idOrNull(f, "deadline"),
   });
-  await syncCalendar(await db(), str(f, "id"), (await headers()).get("origin") ?? "", `Sent back: ${str(f, "issue")}`, idOrNull(f, "deadline"));
+  await afterMove(await db(), str(f, "id"), (await headers()).get("origin") ?? "", `Sent back: ${str(f, "issue")}`, idOrNull(f, "deadline"));
   redirect(back);
 }
 
@@ -131,6 +134,42 @@ export async function updateMember(f: FormData) {
 export async function removeMember(f: FormData) {
   await run("/team", "remove_member", { p_member: str(f, "id") });
   redirect("/team");
+}
+
+export async function setStage(f: FormData) {
+  await run("/settings", "set_stage", { p_stage: str(f, "id"), p_sop: str(f, "sop"), p_days: Number(str(f, "days") || 0) });
+  redirect("/settings#steps");
+}
+
+export async function addIdea(f: FormData) {
+  await run("/ideas", "add_idea", { p_channel: str(f, "channel"), p_kind: str(f, "kind"), p_title: str(f, "title"), p_note: str(f, "note") });
+  redirect("/ideas");
+}
+
+export async function deleteIdea(f: FormData) {
+  await run("/ideas", "delete_idea", { p_idea: str(f, "id") });
+  redirect("/ideas");
+}
+
+export async function planIdea(f: FormData) {
+  const id = await run("/ideas", "plan_idea", { p_idea: str(f, "id"), p_date: idOrNull(f, "date") });
+  await afterMove(await db(), String(id), (await headers()).get("origin") ?? "");
+  redirect("/ideas");
+}
+
+/** Called from the Settings switch, not a form: returns the error text, or null when saved. */
+export async function savePush(endpoint: string, p256dh: string, auth: string) {
+  const sb = await db();
+  const { data: me } = await sb.rpc("me");
+  const { error } = await sb.rpc("save_push", { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth });
+  if (error) return error.message;
+  const origin = (await headers()).get("origin") ?? "";
+  await push([{ endpoint, p256dh, auth, member_id: me?.id ?? "" }], { title: "TSB Studio", body: "Notifications are on for this device.", url: origin });
+  return null;
+}
+
+export async function dropPush(endpoint: string) {
+  await (await db()).rpc("drop_push", { p_endpoint: endpoint });
 }
 
 export async function setCalendarSync(f: FormData) {

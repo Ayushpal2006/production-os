@@ -191,4 +191,41 @@ begin
   perform pg_temp.fails(format($q$select set_calendar_event(%L, 'x')$q$, vid), 'not');
 end $$;
 reset role;
+\i supabase/migrations/0009_scale.sql
+grant select on ideas, push_subs to authenticated;
+insert into cron_keys values (encode(sha256(convert_to('k1', 'utf8')), 'hex'));
+set role authenticated;
+do $$
+declare ch uuid; st uuid; idea uuid; vid uuid; d jsonb;
+begin
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000003', false); -- editor
+  select id into ch from channels limit 1;
+  select id into st from stages limit 1;
+  perform pg_temp.fails(format($q$select set_stage(%L, 'https://x', 3)$q$, st), 'Only the PM');
+  perform add_idea(ch, 'short', ' Idea one ', '');
+  select id into idea from ideas;
+  perform pg_temp.fails(format($q$select plan_idea(%L, '2027-01-05')$q$, idea), 'Only the PM or the writer');
+  assert (select count(*) from ideas) = 1, 'a refused plan must keep the idea';
+  perform save_push('https://push.example/abc', 'k', 'a');
+  perform pg_temp.fails($q$select save_push('ftp://x', 'k', 'a')$q$, 'Bad notification');
+
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000002', false); -- writer
+  vid := plan_idea(idea, '2027-01-05');
+  assert (select writer_id from videos where id = vid) = (me()).id, 'a writer who plans an idea becomes its writer';
+  assert (select count(*) from ideas) = 0;
+  perform pg_temp.fails(format($q$select update_video(%L, '{"thumbnail_url":"https://t"}')$q$, vid), 'Only the designer');
+
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false); -- pm
+  perform set_stage(st, ' https://sop ', 4);
+  assert (select sop_url || days_before from stages where id = st) = 'https://sop4';
+  perform update_video(vid, '{"thumbnail_url":"https://t"}');
+  assert (select thumbnail_url from videos where id = vid) = 'https://t';
+
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000004', false); -- outsider
+  perform pg_temp.fails($q$select add_idea((select id from channels limit 1), 'long', 'x', '')$q$, 'not');
+  perform pg_temp.fails($q$select cron_data('wrong')$q$, 'Not allowed');
+  d := cron_data('k1');
+  assert jsonb_array_length(d->'subs') = 1 and jsonb_array_length(d->'videos') >= 1;
+end $$;
+reset role;
 select 'ALL GATE TESTS PASSED' as result;

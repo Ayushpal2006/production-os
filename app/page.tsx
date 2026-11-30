@@ -26,6 +26,11 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
         {mine.length ? `${mine.length} video${mine.length > 1 ? "s are" : " is"} waiting for you.` : "Nothing is waiting for you right now."}
       </p>
       <Alert error={typeof error === "string" ? error : undefined} />
+      <nav aria-label="More" className="mt-4 flex flex-wrap gap-2">
+        <Link href="/me" className="btn-plain min-h-10 px-4 py-2 text-sm">My role and numbers</Link>
+        <Link href="/ideas" className="btn-plain min-h-10 px-4 py-2 text-sm">Idea bank</Link>
+        {(me.role === "pm" || me.role === "lead") && <Link href="/score" className="btn-plain min-h-10 px-4 py-2 text-sm">Scorecard</Link>}
+      </nav>
 
       {!!nt.data?.length && (
         <section className="card mt-6 border-amber-300 bg-amber-50">

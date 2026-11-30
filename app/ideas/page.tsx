@@ -1,0 +1,55 @@
+import { session, today } from "@/lib/supabase";
+import { addIdea, deleteIdea, planIdea } from "../actions";
+import { Alert, Shell } from "../ui";
+
+type Idea = { id: string; kind: "long" | "short"; title: string; note: string | null; created_by: string | null };
+
+export default async function Ideas({ searchParams }: PageProps<"/ideas">) {
+  const { error } = await searchParams;
+  const { sb, me } = await session();
+  const [{ data: ideas }, { data: channels }] = await Promise.all([
+    sb.from("ideas").select("*").order("created_at", { ascending: false }),
+    sb.from("channels").select("id, name").order("name"),
+  ]);
+  const list = (ideas ?? []) as Idea[];
+  const canPlan = me.role === "pm" || me.role === "writer";
+  return (
+    <Shell me={me}>
+      <h1>Idea bank</h1>
+      <p className="muted mt-1">Anyone can drop an idea here. {canPlan ? "Pick a date and it becomes a video on the calendar." : "The project manager or a writer turns it into a video."}</p>
+      <Alert error={typeof error === "string" ? error : undefined} />
+
+      <form action={addIdea} className="card mt-6 grid gap-3 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
+        {channels?.length === 1
+          ? <input type="hidden" name="channel" value={channels[0].id} />
+          : <div className="sm:col-span-3"><label htmlFor="channel">Channel</label><select id="channel" name="channel">{channels?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></div>}
+        <div><label htmlFor="title">New idea</label><input id="title" name="title" required placeholder="Working title" /></div>
+        <div><label htmlFor="kind">Type</label><select id="kind" name="kind"><option value="long">Long video</option><option value="short">Short</option></select></div>
+        <button className="btn">Add</button>
+        <div className="sm:col-span-3"><label htmlFor="note">Note (optional)</label><input id="note" name="note" placeholder="Angle, reference link, why now" /></div>
+      </form>
+
+      {!list.length && <p className="card mt-4 text-sm text-slate-600">No ideas yet. Add the first one above.</p>}
+      <ul className="mt-4 space-y-3">
+        {list.map((i) => (
+          <li key={i.id} className="card">
+            <p className="font-bold">{i.title} <span className="chip ml-1 bg-slate-100 text-slate-700">{i.kind === "long" ? "Long video" : "Short"}</span></p>
+            {i.note && <p className="muted mt-1 break-words">{i.note}</p>}
+            <div className="mt-3 flex flex-wrap items-end gap-3">
+              {canPlan && (
+                <form action={planIdea} className="flex flex-wrap items-end gap-2">
+                  <input type="hidden" name="id" value={i.id} />
+                  <div><label htmlFor={`d-${i.id}`}>Publish date</label><input id={`d-${i.id}`} name="date" type="date" min={today()} required /></div>
+                  <button className="btn-plain">Plan it</button>
+                </form>
+              )}
+              {(canPlan || i.created_by === me.id) && (
+                <form action={deleteIdea}><input type="hidden" name="id" value={i.id} /><button className="py-3 text-sm font-semibold text-slate-500 underline">Remove</button></form>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Shell>
+  );
+}

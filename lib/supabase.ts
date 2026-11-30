@@ -1,18 +1,19 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { dueDate } from "./score";
 
 export type Role = "pm" | "writer" | "presenter" | "editor" | "senior_editor" | "designer" | "lead";
 export type Member = { id: string; org_id: string; name: string; email: string; role: Role };
 export type Stage = {
   id: string; kind: "long" | "short"; pos: number; name: string; owner_role: Role;
-  is_check: boolean; checklist: string[]; requires: string | null; days_before: number;
+  is_check: boolean; checklist: string[]; requires: string | null; days_before: number; sop_url: string | null;
 };
 export type Video = {
   id: string; channel_id: string; kind: "long" | "short"; code: string; title: string; stage_id: string;
   stage_entered_at: string; writer_id: string | null; presenter_id: string | null; editor_id: string | null;
   designer_id: string | null; heavy: boolean; planned_publish: string | null; date_moves: number;
-  script_url: string | null; footage_url: string | null; review_url: string | null; live_url: string | null; edit_minutes: number | null;
+  script_url: string | null; footage_url: string | null; review_url: string | null; live_url: string | null; thumbnail_url: string | null; edit_minutes: number | null;
 };
 
 export async function db() {
@@ -54,13 +55,8 @@ export function holderName(v: Video, s: Stage, members: Member[]) {
   return members.find((m) => m.id === v[f])?.name ?? `no ${s.owner_role} assigned`;
 }
 
-/** The date this step must be finished: the planned publish date minus the step's days_before. Null when no date is planned. */
-export function stepDue(v: Video, s: Stage) {
-  if (!v.planned_publish) return null;
-  const d = new Date(`${v.planned_publish}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() - s.days_before);
-  return d.toISOString().slice(0, 10);
-}
+/** The date this step must be finished. Null when no publish date is planned. */
+export const stepDue = (v: Video, s: Stage) => dueDate(v.planned_publish, s.days_before);
 
 export const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 export const when = (iso: string) =>

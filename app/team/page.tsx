@@ -28,6 +28,7 @@ export default async function Team({ searchParams }: PageProps<"/team">) {
             {waiting.map((w) => (
               <li key={w.user_id} className="rounded-2xl bg-white p-4">
                 <form action={approveRequest} className="grid gap-3 sm:grid-cols-[1fr_12rem_auto] sm:items-end">
+                  <input type="hidden" name="email" value={w.email} />
                   <input type="hidden" name="user" value={w.user_id} />
                   <div><label htmlFor={`n_${w.user_id}`}>{w.email}</label><input id={`n_${w.user_id}`} name="name" defaultValue={w.name} required /></div>
                   <div><label htmlFor={`r_${w.user_id}`}>Role</label><RoleSelect id={`r_${w.user_id}`} /></div>
