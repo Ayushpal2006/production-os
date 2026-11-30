@@ -23,8 +23,8 @@ export function Shell({ me, children }: { me: Member; children: React.ReactNode 
           <Link href="/" className="flex items-center gap-2.5 font-display text-lg font-semibold"><img src="/icon.png" alt="" width={36} height={36} className="logo rounded-xl" /><span className="hidden md:inline">TSB Studio</span></Link>
           <nav aria-label="Main"><Nav /></nav>
           {/* Matches create_video() in the database: only the project manager and writers start a video. */}
-          {me.role === "pm" || me.role === "writer" ? <Link href="/videos/new" className="btn ml-auto min-h-10 px-4 py-2 text-sm">+ New video</Link> : <span className="ml-auto" />}
-          <Link href="/settings" aria-label="Settings" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-xl text-slate-600 hover:bg-slate-100">⚙</Link>
+          {me.role === "pm" || me.role === "writer" ? <Link href="/videos/new" data-tour="new" className="btn ml-auto min-h-10 px-4 py-2 text-sm">+ New video</Link> : <span className="ml-auto" />}
+          <Link href="/settings" data-tour="settings" aria-label="Settings" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-xl text-slate-600 hover:bg-slate-100">⚙</Link>
           <form action={signOut}>
             <button className="text-right text-xs text-slate-500 hover:text-slate-900">
               <span className="block font-semibold text-slate-800">{me.name}</span>Sign out

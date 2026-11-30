@@ -29,7 +29,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
       </p>
       <Alert error={typeof error === "string" ? error : undefined} />
       <nav aria-label="More" className="mt-4 flex flex-wrap gap-2">
-        <Link href="/guide" className="btn-plain min-h-10 px-4 py-2 text-sm">Learn your role</Link>
+        <Link href="/guide" data-tour="guide" className="btn-plain min-h-10 px-4 py-2 text-sm">Learn your role</Link>
         <Link href="/me" className="btn-plain min-h-10 px-4 py-2 text-sm">My role and numbers</Link>
         <Link href="/ideas" className="btn-plain min-h-10 px-4 py-2 text-sm">Idea bank</Link>
         {(me.role === "pm" || me.role === "lead") && <Link href="/score" className="btn-plain min-h-10 px-4 py-2 text-sm">Scorecard</Link>}
@@ -49,7 +49,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
         </section>
       )}
 
-      <section className="mt-6">
+      <section className="mt-6" data-tour="work">
         <h2>Do these now</h2>
         {mine.length ? (
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
