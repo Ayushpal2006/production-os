@@ -41,7 +41,7 @@ export async function syncCalendar(
 ) {
   try {
     const h = await googleHeaders();
-    if (!h) return;
+    if (!h) return console.log("calendar: no Google access, skipped");
     if (v.calendar_event_id) await fetch(`${api}/${v.calendar_event_id}?sendUpdates=none`, { method: "DELETE", headers: h });
 
     let eventId: string | null = null;
@@ -63,6 +63,7 @@ export async function syncCalendar(
       if (!j.id) console.error("calendar event refused:", r.status, j.error?.status, j.error?.message);
       eventId = j.id ?? null;
     }
-    await sb.rpc("set_calendar_event", { p_video: v.id, p_event: eventId });
+    const { error } = await sb.rpc("set_calendar_event", { p_video: v.id, p_event: eventId });
+    console.log(`calendar: ${s.name}, holders ${holders.length}, invited ${to.length}, event ${eventId ? "created" : "none"}${error ? `, not saved: ${error.message}` : ""}`);
   } catch (e) { console.error("calendar sync failed:", e); /* the notice inside the tool is still there */ }
 }
