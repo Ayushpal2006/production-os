@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { holderName, holds, session, today, when, type Member, type Stage, type Video } from "@/lib/supabase";
@@ -20,6 +21,7 @@ const fieldName: Record<string, string> = {
 
 export default async function VideoPage({ params, searchParams }: PageProps<"/videos/[id]">) {
   const { id } = await params;
+  const host = (await headers()).get("host");
   const { error } = await searchParams;
   const { sb, me } = await session();
   const { data } = await sb.from("videos").select("*").eq("id", id).maybeSingle();
@@ -119,7 +121,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
           )}
           {next && pm && !holds(me, v, s) && (
             <a className="btn-plain w-full sm:w-auto" target="_blank" rel="noreferrer"
-              href={`https://wa.me/?text=${encodeURIComponent(`${holderName(v, s, members)}, "${v.title}" is waiting for you at step ${s.name}. Open TSB Studio and finish it.`)}`}>
+              href={`https://wa.me/?text=${encodeURIComponent(`${holderName(v, s, members)}, "${v.title}" is waiting for you at step ${s.name}. Open it: https://${host}/videos/${v.id}`)}`}>
               Remind on WhatsApp
             </a>
           )}
