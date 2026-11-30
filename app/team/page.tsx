@@ -1,6 +1,7 @@
 import { session, type Member, type Role } from "@/lib/supabase";
 import { addMember, approveRequest, declineRequest, removeMember, updateMember } from "../actions";
 import { Alert, RoleChip, Shell, roleName } from "../ui";
+import { guideFor } from "@/lib/guide";
 
 const roles = Object.keys(roleName) as Role[];
 const RoleSelect = ({ id, value }: { id: string; value?: Role }) => (
@@ -68,6 +69,9 @@ export default async function Team({ searchParams }: PageProps<"/team">) {
             </div>
             <p className="mt-3 flex flex-wrap items-center gap-2">
               <RoleChip role={m.role} />
+              {(me.role === "pm" || me.role === "lead") && guideFor(m.role) && (
+                <span className={`chip ${m.guide_done_at ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>{m.guide_done_at ? "Guide done" : "Guide not done"}</span>
+              )}
               <span className={`chip ${m.user_id ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>
                 {m.user_id ? "Signed in" : "Has not signed in yet"}
               </span>

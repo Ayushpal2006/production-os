@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { worked, type Guide } from "@/lib/guide";
+import { guideDone } from "../actions";
 
 const List = ({ items, mark }: { items: string[]; mark: string }) => (
   <ul className="mt-3 space-y-2">
@@ -11,7 +12,7 @@ const List = ({ items, mark }: { items: string[]; mark: string }) => (
 );
 
 /** One role's guide as a short game: four levels to read, then a quiz. Skip is always there. */
-export function Game({ role, g }: { role: string; g: Guide }) {
+export function Game({ role, g, own }: { role: string; g: Guide; own: boolean }) {
   const key = `tsb-guide-${role}`;
   const [level, setLevel] = useState(0);
   const [q, setQ] = useState(0);
@@ -25,8 +26,8 @@ export function Game({ role, g }: { role: string; g: Guide }) {
   const nextQuestion = () => {
     setPicked(null);
     if (q + 1 < g.quiz.length) return setQ(q + 1);
-    // shortcut: "finished" is remembered per device only; move it to the member row when the project manager needs to see who finished.
     try { localStorage.setItem(key, "1"); } catch {}
+    if (own) void guideDone();
     setLevel(levels.length);
   };
 

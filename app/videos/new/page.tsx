@@ -29,6 +29,11 @@ export default async function NewVideo({ searchParams }: PageProps<"/videos/new"
         <div><label htmlFor="planned">Planned publish date</label><input id="planned" name="planned" type="date" /></div>
         <label className="flex items-center gap-2 self-end pb-2"><input type="checkbox" name="heavy" /> Big video that needs extra edit time</label>
         <People members={(mb.data ?? []) as Member[]} />
+        <div className="sm:col-span-2">
+          <label htmlFor="source">Cut from a long video (repurpose)</label>
+          <input id="source" name="source" type="url" placeholder="https://" aria-describedby="source-does" />
+          <p id="source-does" className="mt-1 text-xs text-slate-500">Only for a Short cut from one of our long videos: paste that video&apos;s link. Leave empty otherwise.</p>
+        </div>
         <button className="btn sm:col-span-2">Add video</button>
       </form>
     </Shell>

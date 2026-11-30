@@ -19,7 +19,7 @@ export default async function GuidePage({ searchParams }: PageProps<"/guide">) {
         ))}
       </nav>
       {pick
-        ? <Game key={pick} role={pick} g={guides[pick]} />
+        ? <Game key={pick} role={pick} g={guides[pick]} own={pick === guideFor(me.role)} />
         : <p className="card mt-6 text-sm">Pick a role above to see what that person does and how we want it done.</p>}
     </Shell>
   );

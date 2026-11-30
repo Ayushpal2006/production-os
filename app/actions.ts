@@ -72,6 +72,7 @@ export async function createVideo(f: FormData) {
     p_writer: idOrNull(f, "writer_id"), p_presenter: idOrNull(f, "presenter_id"), p_editor: idOrNull(f, "editor_id"),
     p_designer: idOrNull(f, "designer_id"), p_heavy: f.get("heavy") === "on",
   });
+  if (str(f, "source")) await run(`/videos/${id}`, "set_source", { p_video: id, p_url: str(f, "source") });
   await afterMove(await db(), String(id), (await headers()).get("origin") ?? "");
   redirect(`/videos/${id}`);
 }
@@ -94,6 +95,7 @@ export async function savePlan(f: FormData) {
       presenter_id: idOrNull(f, "presenter_id"), editor_id: idOrNull(f, "editor_id"), designer_id: idOrNull(f, "designer_id"),
     },
   });
+  if (f.has("source")) await run(back, "set_source", { p_video: str(f, "id"), p_url: str(f, "source") });
   if (str(f, "planned")) await run(back, "move_date", { p_video: str(f, "id"), p_date: str(f, "planned") });
   await afterMove(await db(), str(f, "id"), (await headers()).get("origin") ?? "");
   redirect(back);
@@ -182,4 +184,9 @@ export async function deleteVideo(f: FormData) {
   await removeEvent(data?.calendar_event_id ?? null);
   await run(`/videos/${str(f, "id")}`, "delete_video", { p_video: str(f, "id") });
   redirect("/board");
+}
+
+/** Marks the signed-in person's own role guide as finished, so the project manager can see it on the Team page. */
+export async function guideDone() {
+  await (await db()).rpc("guide_done");
 }

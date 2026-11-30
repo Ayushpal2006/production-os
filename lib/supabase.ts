@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { dueDate } from "./score";
 
 export type Role = "pm" | "writer" | "presenter" | "editor" | "senior_editor" | "designer" | "lead";
-export type Member = { id: string; org_id: string; name: string; email: string; role: Role };
+export type Member = { id: string; org_id: string; name: string; email: string; role: Role; guide_done_at?: string | null };
 export type Stage = {
   id: string; kind: "long" | "short"; pos: number; name: string; owner_role: Role;
   is_check: boolean; checklist: string[]; requires: string | null; days_before: number; sop_url: string | null;
@@ -13,7 +13,7 @@ export type Video = {
   id: string; channel_id: string; kind: "long" | "short"; code: string; title: string; stage_id: string;
   stage_entered_at: string; writer_id: string | null; presenter_id: string | null; editor_id: string | null;
   designer_id: string | null; heavy: boolean; planned_publish: string | null; date_moves: number;
-  script_url: string | null; footage_url: string | null; review_url: string | null; live_url: string | null; thumbnail_url: string | null; edit_minutes: number | null;
+  script_url: string | null; footage_url: string | null; review_url: string | null; live_url: string | null; thumbnail_url: string | null; source_url: string | null; edit_minutes: number | null;
 };
 
 export async function db() {

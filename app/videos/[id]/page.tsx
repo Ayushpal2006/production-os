@@ -60,6 +60,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
         <span className="chip bg-slate-100 font-mono text-slate-600">{v.code}</span>
         <span className="chip bg-slate-100 text-slate-700">{v.kind === "long" ? "Long video" : "Short"}</span>
         {v.heavy && <span className="chip bg-violet-100 text-violet-800">Heavy edit</span>}
+        {v.source_url && <a href={v.source_url} target="_blank" rel="noreferrer" className="chip bg-sky-100 text-sky-900 underline">Repurpose: open the long video</a>}
         {v.planned_publish && <span className="chip bg-slate-100 text-slate-700">Publish {shortDate(v.planned_publish)}</span>}
         {v.date_moves > 0 && <span className="chip bg-amber-100 text-amber-900">Date moved {v.date_moves}×</span>}
         {late && <span className="chip bg-red-100 text-red-800">Late</span>}
@@ -213,6 +214,11 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
                 <div><label htmlFor="planned">Planned publish date</label><input id="planned" name="planned" type="date" defaultValue={v.planned_publish ?? ""} /></div>
                 <label className="flex items-center gap-2"><input type="checkbox" name="heavy" defaultChecked={v.heavy} /> Heavy edit</label>
                 <People members={members} v={v} />
+                <div >
+          <label htmlFor="source">Cut from a long video (repurpose)</label>
+          <input id="source" name="source" type="url" placeholder="https://" aria-describedby="source-does" defaultValue={v.source_url ?? ""} />
+          <p id="source-does" className="mt-1 text-xs text-slate-500">Only for a Short cut from one of our long videos: paste that video&apos;s link. Leave empty otherwise.</p>
+        </div>
                 <button className="btn-plain w-full">Save</button>
               </form>
               <form action={deleteVideo} className="mt-4 border-t border-slate-100 pt-3">

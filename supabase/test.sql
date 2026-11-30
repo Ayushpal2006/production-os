@@ -192,6 +192,7 @@ begin
 end $$;
 reset role;
 \i supabase/migrations/0009_scale.sql
+\i supabase/migrations/0010_guide_source.sql
 grant select on ideas, push_subs to authenticated;
 insert into cron_keys values (encode(sha256(convert_to('k1', 'utf8')), 'hex'));
 set role authenticated;
@@ -220,6 +221,15 @@ begin
   assert (select sop_url || days_before from stages where id = st) = 'https://sop4';
   perform update_video(vid, '{"thumbnail_url":"https://t"}');
   assert (select thumbnail_url from videos where id = vid) = 'https://t';
+  perform set_source(vid, ' https://youtu.be/x ');
+  assert (select source_url from videos where id = vid) = 'https://youtu.be/x';
+  perform pg_temp.fails(format($q$select set_source(%L, 'javascript:x')$q$, vid), 'must start with');
+  perform set_source(vid, '');
+  assert (select source_url from videos where id = vid) is null;
+  perform guide_done();
+  assert (select guide_done_at from members where id = (me()).id) is not null;
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000003', false); -- not pm, not writer
+  perform pg_temp.fails(format($q$select set_source(%L, 'https://y')$q$, vid), 'Only the PM or a writer');
 
   perform set_config('test.uid', '00000000-0000-0000-0000-000000000004', false); -- outsider
   perform pg_temp.fails($q$select add_idea((select id from channels limit 1), 'long', 'x', '')$q$, 'not');
