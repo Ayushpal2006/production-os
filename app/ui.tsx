@@ -18,11 +18,11 @@ export function RoleChip({ role }: { role: Role }) {
 export function Shell({ me, children }: { me: Member; children: React.ReactNode }) {
   return (
     <>
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-2">
-          <Link href="/" className="text-base font-bold tracking-tight">Production OS</Link>
+      <header className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50">
+        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
+          <Link href="/" className="flex items-center gap-2.5 font-display text-lg font-semibold"><img src="/icon.png" alt="" width={36} height={36} className="rounded-xl" /><span className="hidden md:inline">Production OS</span></Link>
           <nav aria-label="Main"><Nav /></nav>
-          <Link href="/videos/new" className="btn ml-auto min-h-9 px-3 py-1.5">+ New video</Link>
+          <Link href="/videos/new" className="btn ml-auto min-h-10 px-4 py-2 text-sm">+ New video</Link>
           <form action={signOut}>
             <button className="text-right text-xs text-slate-500 hover:text-slate-900">
               <span className="block font-semibold text-slate-800">{me.name}</span>Sign out

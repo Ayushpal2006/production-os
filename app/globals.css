@@ -1,15 +1,41 @@
 @import "tailwindcss";
 
-body { background: #f5f6f8; color: #14181f; font-family: var(--font-geist-sans), Arial, sans-serif; }
-input, select, textarea { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100; }
+/* Brand look (decision D-09): cream ground, forest green and mint from the logo, big rounded cards.
+   The screens use Tailwind's indigo and slate names; they are remapped here so one file sets the theme. */
+@theme {
+  --color-indigo-50: #e3f5e6;
+  --color-indigo-100: #cdeed3;
+  --color-indigo-400: #00d579;
+  --color-indigo-500: #00b868;
+  --color-indigo-600: #012816;
+  --color-indigo-700: #0a3d24;
+  --color-indigo-800: #012816;
+  --color-indigo-900: #012816;
+  --color-slate-50: #faf6ec;
+  --color-slate-100: #f1ecdf;
+  --color-slate-200: #e9e2d0;
+  --color-slate-300: #d6ccb3;
+  --color-slate-500: #6b7468;
+  --color-slate-600: #556052;
+  --color-slate-700: #3a4a3f;
+  --color-slate-800: #1f3327;
+  --color-slate-900: #14281c;
+  --font-display: "Clash Display", "Satoshi", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Satoshi", ui-sans-serif, system-ui, sans-serif;
+  --font-num: var(--font-playfair), Georgia, serif;
+}
+
+body { background: #faf6ec; color: #14281c; font-family: var(--font-sans); font-weight: 500; }
+input, select, textarea { @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100; }
 input:disabled { @apply bg-slate-50 text-slate-500; }
 input[type="checkbox"] { @apply h-5 w-5 shrink-0 rounded p-0 accent-indigo-600 focus:ring-0; }
-label { @apply mb-1 block text-sm font-medium text-slate-700; }
-h1 { @apply text-2xl font-bold tracking-tight; }
-h2 { @apply text-base font-bold; }
-.btn { @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700; }
-.btn-plain { @apply inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold hover:bg-slate-50; }
-.btn-warn { @apply inline-flex min-h-11 items-center justify-center rounded-lg bg-red-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-700; }
-.card { @apply rounded-xl border border-slate-200 bg-white p-4 shadow-sm; }
-.chip { @apply inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold; }
+label { @apply mb-1 block text-sm font-bold text-slate-700; }
+h1 { @apply font-display text-4xl font-semibold tracking-tight sm:text-5xl; }
+h2 { @apply font-display text-xl font-semibold; }
+.btn { @apply inline-flex min-h-12 items-center justify-center rounded-full bg-indigo-600 px-6 py-3 text-base font-bold text-white hover:bg-indigo-700; }
+.btn-plain { @apply inline-flex min-h-12 items-center justify-center rounded-full border border-slate-300 bg-white px-6 py-3 text-base font-bold hover:bg-slate-50; }
+.btn-warn { @apply inline-flex min-h-12 items-center justify-center rounded-full bg-red-600 px-6 py-3 text-base font-bold text-white hover:bg-red-700; }
+.card { @apply rounded-3xl border border-slate-200 bg-white p-5; }
+.chip { @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold; }
 .muted { @apply text-sm text-slate-500; }
+.num { font-family: var(--font-num); font-weight: 700; line-height: 1; }

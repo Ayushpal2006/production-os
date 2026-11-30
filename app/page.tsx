@@ -62,7 +62,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
           {facts.map(([label, n, hint]) => (
             <div key={label} className={`card ${n ? "border-red-300 bg-red-50" : ""}`}>
               <dt className="text-sm font-semibold">{label}</dt>
-              <dd className={`text-3xl font-bold ${n ? "text-red-700" : "text-emerald-700"}`}>{n}</dd>
+              <dd className={`num text-5xl ${n ? "text-red-700" : "text-emerald-700"}`}>{n}</dd>
               <dd className="muted text-xs">{hint}</dd>
             </div>
           ))}

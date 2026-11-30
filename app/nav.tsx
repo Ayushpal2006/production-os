@@ -20,7 +20,7 @@ export function Nav() {
       <div className="hidden gap-1 sm:flex">
         {links.map(([href, label]) => (
           <Link key={href} href={href} aria-current={on(href) ? "page" : undefined}
-            className={`rounded-lg px-3 py-2 text-sm font-semibold ${on(href) ? "bg-indigo-50 text-indigo-700" : "text-slate-600 hover:bg-slate-100"}`}>
+            className={`rounded-full px-4 py-2 text-sm font-bold ${on(href) ? "bg-indigo-100 text-indigo-800" : "text-slate-600 hover:bg-slate-100"}`}>
             {label}
           </Link>
         ))}
