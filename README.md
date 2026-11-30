@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Production OS
 
-## Getting Started
+Internal tool that runs a YouTube production team: every video moves through fixed stages, each stage has an owner and a checklist, and a checker can send work back to the stage where the mistake was made. Built first for The Skilled Brains; the database already separates organisations and channels.
 
-First, run the development server:
+Status: version 0.1. The database rules are tested (`supabase/test.sql`). The screens build, but have **not** been run against a live Supabase project yet.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## What version 0.1 does
+
+| Screen | What it shows |
+|---|---|
+| Board (`/`) | Notices for you, four exception counts, videos waiting on you, the whole pipeline by stage for long videos and Shorts |
+| Video (`/videos/<id>`) | Stage, owner, links, human edit minutes, the stage checklist, "send back" form at check stages, rejection records, full history |
+| New video (`/videos/new`) | PM or writer adds a video and assigns people |
+| Rejections (`/rejections`) | Error log, repeat-error warnings (3 of the same kind by one person in 30 days), escaped-gate flag |
+| Team (`/team`) | PM adds people by Google email and role |
+
+Not built yet: calendar, scorecards and reports, email alerts, YouTube analytics, editing the stages and checklists from the screen (they are seeded in SQL).
+
+## How the rules are enforced
+
+All writes go through database functions in `supabase/migrations/0001_init.sql`. The browser has read-only access, limited to its own organisation.
+
+- `advance`: only the stage owner or the PM; every checklist line ticked; the stage's required field filled (script link, footage link, edit minutes, review link, publish date).
+- `reject`: only at a check stage; needs the origin stage, exact issue, expected fix and a deadline. The record goes against the person who owned the origin stage. Broken SOP and technical failure are logged against nobody.
+- `move_date`: PM only; counts every change of publish date.
+- Rejection records are visible to the person concerned, whoever raised it, the PM and leads.
+
+## Set up
+
+1. Create a project at supabase.com (free plan).
+2. In the Supabase SQL editor, run `supabase/migrations/0001_init.sql`.
+3. Authentication → Providers: enable Google (needs a Google Cloud OAuth client; add the Supabase callback URL it shows you). Email sign-in links work without this.
+4. Authentication → URL configuration: add your site URL and `<site>/auth/callback`.
+5. Copy `.env.example` to `.env.local` and fill in the project URL and anon key.
+6. `npm install && npm run dev`, open http://localhost:3000, sign in. The first person creates the team and becomes PM; then add everyone on the Team page.
+7. Deploy on Vercel with the same two environment variables.
+
+## Check the database rules
+
+Needs a local Postgres. Never run this against the real project: it creates stub `auth` objects.
+
+```
+createdb pos_test && psql -q -v ON_ERROR_STOP=1 -d pos_test -f supabase/test.sql; dropdb pos_test
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+It should end with `ALL GATE TESTS PASSED`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Known limits
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- One organisation per user and one channel per screen. The tables support more; the screens do not yet.
+- The PM can move any video on behalf of its owner. The history records who clicked.
+- A checklist tick is the person's own statement. The tool records it; it cannot verify it.

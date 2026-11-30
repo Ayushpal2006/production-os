@@ -1,0 +1,101 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { db } from "@/lib/supabase";
+
+const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const idOrNull = (f: FormData, k: string) => str(f, k) || null;
+
+/** Runs a database function, then returns to `back` with its error message, if any, in the URL. */
+async function run(back: string, fn: string, args: Record<string, unknown>) {
+  const sb = await db();
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) redirect(`${back}?error=${encodeURIComponent(error.message)}`);
+  revalidatePath("/", "layout");
+  return data;
+}
+
+export async function signInGoogle() {
+  const origin = (await headers()).get("origin");
+  const sb = await db();
+  const { data, error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${origin}/auth/callback` } });
+  if (error || !data.url) redirect(`/login?error=${encodeURIComponent(error?.message ?? "Google sign-in is not set up")}`);
+  redirect(data.url);
+}
+
+export async function signInEmail(f: FormData) {
+  const origin = (await headers()).get("origin");
+  const sb = await db();
+  const { error } = await sb.auth.signInWithOtp({ email: str(f, "email"), options: { emailRedirectTo: `${origin}/auth/callback` } });
+  redirect(error ? `/login?error=${encodeURIComponent(error.message)}` : "/login?sent=1");
+}
+
+export async function signOut() {
+  await (await db()).auth.signOut();
+  redirect("/login");
+}
+
+export async function setup(f: FormData) {
+  await run("/setup", "join_or_create", { p_org: str(f, "org"), p_channel: str(f, "channel"), p_name: str(f, "name") });
+  redirect("/");
+}
+
+export async function addMember(f: FormData) {
+  await run("/team", "add_member", { p_email: str(f, "email"), p_name: str(f, "name"), p_role: str(f, "role") });
+  redirect("/team");
+}
+
+export async function createVideo(f: FormData) {
+  const id = await run("/videos/new", "create_video", {
+    p_channel: str(f, "channel"), p_kind: str(f, "kind"), p_title: str(f, "title"), p_planned: idOrNull(f, "planned"),
+    p_writer: idOrNull(f, "writer_id"), p_presenter: idOrNull(f, "presenter_id"), p_editor: idOrNull(f, "editor_id"),
+    p_designer: idOrNull(f, "designer_id"), p_heavy: f.get("heavy") === "on",
+  });
+  redirect(`/videos/${id}`);
+}
+
+export async function saveWork(f: FormData) {
+  const back = `/videos/${str(f, "id")}`;
+  const p: Record<string, unknown> = {};
+  for (const k of ["script_url", "footage_url", "review_url"]) if (f.has(k)) p[k] = str(f, k);
+  if (str(f, "edit_minutes")) p.edit_minutes = Number(str(f, "edit_minutes"));
+  await run(back, "update_video", { p_video: str(f, "id"), p });
+  redirect(back);
+}
+
+export async function savePlan(f: FormData) {
+  const back = `/videos/${str(f, "id")}`;
+  await run(back, "update_video", {
+    p_video: str(f, "id"),
+    p: {
+      title: str(f, "title"), heavy: f.get("heavy") === "on", writer_id: idOrNull(f, "writer_id"),
+      presenter_id: idOrNull(f, "presenter_id"), editor_id: idOrNull(f, "editor_id"), designer_id: idOrNull(f, "designer_id"),
+    },
+  });
+  if (str(f, "planned")) await run(back, "move_date", { p_video: str(f, "id"), p_date: str(f, "planned") });
+  redirect(back);
+}
+
+export async function advance(f: FormData) {
+  const back = `/videos/${str(f, "id")}`;
+  const n = Number(str(f, "count"));
+  const checks = Array.from({ length: n }, (_, i) => f.get(`c${i}`) === "on");
+  await run(back, "advance", { p_video: str(f, "id"), p_checks: checks });
+  redirect(back);
+}
+
+export async function reject(f: FormData) {
+  const back = `/videos/${str(f, "id")}`;
+  await run(back, "reject", {
+    p_video: str(f, "id"), p_origin: str(f, "origin"), p_return: str(f, "return"), p_class: str(f, "class"),
+    p_issue: str(f, "issue"), p_ref: str(f, "ref"), p_fix: str(f, "fix"), p_deadline: idOrNull(f, "deadline"),
+  });
+  redirect(back);
+}
+
+export async function markRead() {
+  await run("/", "mark_read", {});
+  redirect("/");
+}

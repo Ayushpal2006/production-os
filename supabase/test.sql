@@ -1,0 +1,106 @@
+-- Self-check for the gates. Run against a throwaway local Postgres, never against the real project:
+--   createdb pos_test && psql -v ON_ERROR_STOP=1 -d pos_test -f supabase/test.sql && dropdb pos_test
+-- Stubs the parts of Supabase the schema relies on.
+do $$ begin
+  if not exists (select from pg_roles where rolname = 'anon') then create role anon; end if;
+  if not exists (select from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
+end $$;
+create schema auth;
+create table auth.users (id uuid primary key, email text);
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
+create function auth.email() returns text language sql stable as $$ select email from auth.users where id = auth.uid() $$;
+grant usage on schema auth to authenticated;
+grant select on auth.users to authenticated;
+\i supabase/migrations/0001_init.sql
+grant usage on schema public to authenticated;
+grant select on all tables in schema public to authenticated;
+
+insert into auth.users values
+  ('00000000-0000-0000-0000-000000000001', 'pm@x.in'), ('00000000-0000-0000-0000-000000000002', 'writer@x.in'),
+  ('00000000-0000-0000-0000-000000000003', 'editor@x.in'), ('00000000-0000-0000-0000-000000000004', 'outsider@y.in');
+
+create function pg_temp.fails(q text, want text) returns void language plpgsql as $$
+begin
+  begin execute q; exception when others then
+    if sqlerrm not like '%' || want || '%' then raise exception 'wrong error for [%]: %', q, sqlerrm; end if;
+    return;
+  end;
+  raise exception 'should have failed: %', q;
+end $$;
+
+set role authenticated;
+select set_config('test.uid', '00000000-0000-0000-0000-000000000001', false);
+select join_or_create('TSB', 'Main', 'PM');
+select add_member('writer@x.in', 'Writer', 'writer');
+select add_member('editor@x.in', 'Editor', 'editor');
+select add_member('sheetal@x.in', 'Sheetal', 'presenter');
+
+select set_config('test.uid', '00000000-0000-0000-0000-000000000002', false);
+select join_or_create('', '', '');
+select pg_temp.fails($q$select add_member('a@b.c', 'A', 'editor')$q$, 'Only the PM');
+
+do $$
+declare ch uuid; vid uuid; w uuid; e uuid; p uuid; st uuid; origin uuid; n int;
+begin
+  select id into ch from channels;
+  select id into w from members where role = 'writer';
+  select id into e from members where role = 'editor';
+  select id into p from members where role = 'presenter';
+  vid := create_video(ch, 'long', 'Test video', current_date + 14, w, p, e, null, false);
+  perform set_config('test.vid', vid::text, false);
+  assert (select code from videos where id = vid) = 'L-0001';
+
+  -- writer: idea gate needs all 4 ticks
+  perform pg_temp.fails(format('select advance(%L, array[true,true,true,false])', vid), 'Tick every');
+  perform pg_temp.fails(format('select advance(%L, array[true])', vid), 'Tick every');
+  perform advance(vid, array[true, true, true, true]);
+  -- writer cannot pass the PM's approval stage
+  perform pg_temp.fails(format('select advance(%L, array[true,true])', vid), 'Only the stage owner');
+  perform pg_temp.fails(format($q$select move_date(%L, current_date + 20)$q$, vid), 'Only the PM');
+
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false);
+  perform advance(vid, array[true, true]);                       -- idea approved, now Script
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000002', false);
+  perform pg_temp.fails(format('select advance(%L, array[true,true,true,true,true,true,true])', vid), 'script url');
+  perform update_video(vid, '{"script_url": "https://docs/x"}');
+  perform pg_temp.fails(format($q$select update_video(%L, '{"title": "hack"}')$q$, vid), 'Only the PM');
+  perform advance(vid, array[true, true, true, true, true, true, true]);
+  assert (select count(*) from notifications) = 1, 'writer sees only the one notice addressed to them';
+
+  -- PM rejects at Script check: error returns to the writer
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false);
+  assert (select count(*) from notifications where read_at is null) = 2;
+  select id into origin from stages where kind = 'long' and pos = 3;
+  perform pg_temp.fails(format($q$select reject(%L, %L, %L, 'execution', '', null, 'x', current_date)$q$, vid, origin, origin), 'exact issue');
+  perform reject(vid, origin, origin, 'execution', 'Price of tool is wrong', 'line 12', 'Correct it and add the source', current_date + 1);
+  assert (select person_id from rejections) = w;
+  assert (select stage_id from videos where id = vid) = origin;
+  perform pg_temp.fails(format($q$select reject(%L, %L, %L, 'execution', 'a', null, 'b', current_date)$q$, vid, origin, origin), 'check stage');
+
+  -- writer fixes and resubmits: rejection closes
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000002', false);
+  assert (select count(*) from rejections) = 1, 'writer sees own rejection';
+  perform advance(vid, array[true, true, true, true, true, true, true]);
+  assert (select fixed_at from rejections) is not null;
+
+  -- a broken SOP is logged against nobody
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false);
+  perform reject(vid, origin, origin, 'broken_sop', 'Checklist has no line for prices', null, 'PM to add the line', current_date);
+  assert (select count(*) from rejections where person_id is null) = 1;
+  perform move_date(vid, current_date + 20);
+  assert (select date_moves from videos where id = vid) = 1;
+
+  -- editor does not see the writer's error record; outsider sees nothing at all
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000003', false);
+  perform join_or_create('', '', '');
+  assert (select count(*) from videos) = 1;
+  assert (select count(*) from rejections) = 0, 'editor must not see writer errors';
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000004', false);
+  assert (select count(*) from videos) = 0 and (select count(*) from members) = 0 and (select count(*) from stages) = 0;
+  perform pg_temp.fails(format('select advance(%L, array[true])', vid), 'not a member');
+  perform pg_temp.fails($q$select join_or_create('', '', '')$q$, 'not on any team');
+  perform pg_temp.fails(format($q$select load_video(%L, null)$q$, vid), 'permission denied');
+  perform pg_temp.fails($q$insert into videos (channel_id, kind, code, title, stage_id) select channel_id, kind, 'X', 'x', id from stages limit 1$q$, 'permission denied');
+end $$;
+reset role;
+select 'ALL GATE TESTS PASSED' as result;

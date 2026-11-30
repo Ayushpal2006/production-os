@@ -1,0 +1,60 @@
+import { createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+
+export type Role = "pm" | "writer" | "presenter" | "editor" | "designer" | "lead";
+export type Member = { id: string; org_id: string; name: string; email: string; role: Role };
+export type Stage = {
+  id: string; kind: "long" | "short"; pos: number; name: string; owner_role: Role;
+  is_check: boolean; checklist: string[]; requires: string | null;
+};
+export type Video = {
+  id: string; channel_id: string; kind: "long" | "short"; code: string; title: string; stage_id: string;
+  stage_entered_at: string; writer_id: string | null; presenter_id: string | null; editor_id: string | null;
+  designer_id: string | null; heavy: boolean; planned_publish: string | null; date_moves: number;
+  script_url: string | null; footage_url: string | null; review_url: string | null; edit_minutes: number | null;
+};
+
+export async function db() {
+  const store = await cookies();
+  return createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+    cookies: {
+      getAll: () => store.getAll(),
+      setAll: (list) => {
+        // Server Components cannot set cookies; proxy.ts refreshes the session instead.
+        try { list.forEach(({ name, value, options }) => store.set(name, value, options)); } catch {}
+      },
+    },
+  });
+}
+
+/** Signed-in member, or a redirect to login / setup. */
+export async function session() {
+  const sb = await db();
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) redirect("/login");
+  const { data } = await sb.rpc("me");
+  const me = data as Member | null;
+  if (!me?.id) redirect("/setup");
+  return { sb, me };
+}
+
+const personField: Partial<Record<Role, keyof Video>> = {
+  writer: "writer_id", presenter: "presenter_id", editor: "editor_id", designer: "designer_id",
+};
+
+/** Does this member own the video's current stage? Mirrors stage_people() in the database. */
+export function holds(me: Member, v: Video, s: Stage) {
+  const f = personField[s.owner_role];
+  return f ? v[f] === me.id : me.role === s.owner_role;
+}
+
+export function holderName(v: Video, s: Stage, members: Member[]) {
+  const f = personField[s.owner_role];
+  if (!f) return members.filter((m) => m.role === s.owner_role).map((m) => m.name).join(", ") || s.owner_role;
+  return members.find((m) => m.id === v[f])?.name ?? `no ${s.owner_role} assigned`;
+}
+
+export const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+export const when = (iso: string) =>
+  new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
