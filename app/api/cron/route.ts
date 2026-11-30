@@ -42,7 +42,8 @@ export async function GET(request: NextRequest) {
       const s = stageOf.get(v.stage_id)!;
       const due = stepDue(v, s);
       if (due && due < now) {
-        for (const m of members.filter((m) => holds(m, v, s))) add(m.id, `Overdue: ${s.name} for "${v.title}" (was due ${due})`);
+        // Project managers get the team line below, which already names the holder.
+        for (const m of members.filter((m) => m.role !== "pm" && holds(m, v, s))) add(m.id, `Overdue: ${s.name} for "${v.title}" (was due ${due})`);
         team.push(`Overdue: ${s.name} for "${v.title}", with ${holderName(v, s, members)} (was due ${due})`);
       }
       if (v.planned_publish === tomorrow && !v.thumbnail_url) {
