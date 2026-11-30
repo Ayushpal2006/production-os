@@ -32,7 +32,7 @@ export default async function Board({ searchParams }: PageProps<"/board">) {
               <p className="px-1 text-xs text-slate-500">{s.is_check ? "Check by" : "Done by"} {roleName[s.owner_role].toLowerCase()}</p>
               <div className="mt-2 space-y-2">
                 {here.map((v) => (
-                  <VideoCard key={v.id} v={v} holder={holderName(v, s, p.members)} late={p.late(v)} sentBack={p.sentBack.has(v.id)} />
+                  <VideoCard key={v.id} v={v} holder={holderName(v, s, p.members)} late={p.late(v)} due={p.live(v) ? null : p.due(v)} sentBack={p.sentBack.has(v.id)} />
                 ))}
               </div>
             </section>

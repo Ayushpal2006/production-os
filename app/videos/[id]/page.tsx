@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { holderName, holds, session, today, when, type Member, type Stage, type Video } from "@/lib/supabase";
+import { holderName, holds, session, stepDue, today, when, type Member, type Stage, type Video } from "@/lib/supabase";
 import { advance, deleteVideo, reject, savePlan, saveWork } from "../../actions";
 import { Alert, People, Shell, roleName, shortDate } from "../../ui";
 
@@ -45,7 +45,8 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
   const canAct = pm || holds(me, v, s);
   const missing = s.requires && !v[s.requires as keyof Video] ? fieldName[s.requires] : null;
   const linkField = links.map(([k]) => k).find((k) => k === s.requires);
-  const late = !!next && !!v.planned_publish && v.planned_publish < today();
+  const due = next ? stepDue(v, s) : null;
+  const late = !!due && due < today();
   const openFixes = (rj.data ?? []).filter((r) => !r.fixed_at);
 
   return (
@@ -71,6 +72,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
         Step {s.pos} of {stages.length}: <strong>{s.name}</strong>
         {next && <> · with <strong>{holderName(v, s, members)}</strong></>}
         <span className="text-slate-500"> since {when(v.stage_entered_at)}</span>
+        {due && <span className={late ? "font-bold text-red-700" : "text-slate-500"}> · due {shortDate(due)}</span>}
         {next && <span className="text-slate-500"> · next: {next.name}</span>}
       </p>
       <Alert error={typeof error === "string" ? error : undefined} />

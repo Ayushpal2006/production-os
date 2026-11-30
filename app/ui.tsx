@@ -42,14 +42,14 @@ export function Alert({ error }: { error?: string }) {
 }
 
 /** One video as a card: used on My work and on the board. */
-export function VideoCard({ v, stage, holder, late, sentBack }: { v: Video; stage?: Stage; holder: string; late: boolean; sentBack: boolean }) {
+export function VideoCard({ v, stage, holder, late, sentBack, due }: { v: Video; stage?: Stage; holder: string; late: boolean; sentBack: boolean; due?: string | null }) {
   return (
     <Link href={`/videos/${v.id}`} className="card block p-3 hover:border-indigo-400">
       <p className="font-semibold leading-snug">{v.title}</p>
       <p className="muted mt-1">{stage ? `${stage.name} · ` : ""}{holder}</p>
       <p className="mt-2 flex flex-wrap items-center gap-1.5">
         <span className="chip bg-slate-100 font-mono text-slate-600">{v.code}</span>
-        {v.planned_publish && <span className="chip bg-slate-100 text-slate-700">{shortDate(v.planned_publish)}</span>}
+        {due && <span className="chip bg-slate-100 text-slate-700">Due {shortDate(due)}</span>}
         {late && <span className="chip bg-red-100 text-red-800">Late</span>}
         {sentBack && <span className="chip bg-orange-100 text-orange-900">Sent back</span>}
       </p>

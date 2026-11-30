@@ -13,7 +13,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
   const mine = p.videos.filter((v) => !p.live(v) && holds(me, v, p.stageOf.get(v.stage_id)!));
   const others = p.videos.filter((v) => !p.live(v) && !mine.includes(v));
   const facts = [
-    ["Late", p.videos.filter(p.late).length, "Past the planned publish date"],
+    ["Late", p.videos.filter(p.late).length, "Past the due date of their step"],
     ["Sent back, not fixed", p.open.length, "Waiting for a correction"],
     ["Fix overdue", p.open.filter((r) => r.deadline < today()).length, "Correction past its deadline"],
     ["Date changed", p.videos.filter((v) => v.date_moves > 0).length, "Publish date was moved"],
@@ -47,7 +47,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {mine.map((v) => {
               const s = p.stageOf.get(v.stage_id)!;
-              return <VideoCard key={v.id} v={v} stage={s} holder="with you" late={p.late(v)} sentBack={p.sentBack.has(v.id)} />;
+              return <VideoCard key={v.id} v={v} stage={s} holder="with you" late={p.late(v)} due={p.live(v) ? null : p.due(v)} sentBack={p.sentBack.has(v.id)} />;
             })}
           </div>
         ) : (
@@ -63,7 +63,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {others.map((v) => {
               const s = p.stageOf.get(v.stage_id)!;
-              return <VideoCard key={v.id} v={v} stage={s} holder={holderName(v, s, p.members)} late={p.late(v)} sentBack={p.sentBack.has(v.id)} />;
+              return <VideoCard key={v.id} v={v} stage={s} holder={holderName(v, s, p.members)} late={p.late(v)} due={p.live(v) ? null : p.due(v)} sentBack={p.sentBack.has(v.id)} />;
             })}
           </div>
         </section>

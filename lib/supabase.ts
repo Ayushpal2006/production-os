@@ -6,7 +6,7 @@ export type Role = "pm" | "writer" | "presenter" | "editor" | "senior_editor" | 
 export type Member = { id: string; org_id: string; name: string; email: string; role: Role };
 export type Stage = {
   id: string; kind: "long" | "short"; pos: number; name: string; owner_role: Role;
-  is_check: boolean; checklist: string[]; requires: string | null;
+  is_check: boolean; checklist: string[]; requires: string | null; days_before: number;
 };
 export type Video = {
   id: string; channel_id: string; kind: "long" | "short"; code: string; title: string; stage_id: string;
@@ -54,6 +54,14 @@ export function holderName(v: Video, s: Stage, members: Member[]) {
   return members.find((m) => m.id === v[f])?.name ?? `no ${s.owner_role} assigned`;
 }
 
+/** The date this step must be finished: the planned publish date minus the step's days_before. Null when no date is planned. */
+export function stepDue(v: Video, s: Stage) {
+  if (!v.planned_publish) return null;
+  const d = new Date(`${v.planned_publish}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - s.days_before);
+  return d.toISOString().slice(0, 10);
+}
+
 export const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 export const when = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
@@ -74,7 +82,8 @@ export async function pipeline(sb: Awaited<ReturnType<typeof db>>) {
   const stageOf = new Map(stages.map((s) => [s.id, s]));
   const lastPos = (kind: string) => Math.max(...stages.filter((s) => s.kind === kind).map((s) => s.pos));
   const live = (v: Video) => stageOf.get(v.stage_id)!.pos === lastPos(v.kind);
-  const late = (v: Video) => !live(v) && !!v.planned_publish && v.planned_publish < today();
+  const due = (v: Video) => stepDue(v, stageOf.get(v.stage_id)!);
+  const late = (v: Video) => !live(v) && !!due(v) && due(v)! < today();
   const sentBack = new Set(open.map((r) => r.video_id as string));
-  return { stages, videos, members, open, stageOf, lastPos, live, late, sentBack };
+  return { stages, videos, members, open, stageOf, lastPos, live, late, due, sentBack };
 }

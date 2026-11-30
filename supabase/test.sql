@@ -171,4 +171,10 @@ begin
   assert (me()).role = 'editor' and (select count(*) from join_requests) = 0 and (select count(*) from videos) > 0;
 end $$;
 reset role;
+
+\i supabase/migrations/0007_step_due.sql
+do $$ begin
+  -- This test channel still has the first step list; the column exists and new channels get the day counts.
+  assert (select count(*) from information_schema.columns where table_name = 'stages' and column_name = 'days_before') = 1;
+end $$;
 select 'ALL GATE TESTS PASSED' as result;
