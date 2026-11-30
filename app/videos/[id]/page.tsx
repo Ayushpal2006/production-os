@@ -61,11 +61,12 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
       <ol aria-label="Progress" className="mt-5 flex gap-1">
         {stages.map((x) => (
           <li key={x.id} title={x.name} aria-current={x.id === s.id ? "step" : undefined}
-            className={`h-2 flex-1 rounded-full ${x.pos < s.pos ? "bg-emerald-500" : x.id === s.id ? "bg-indigo-600" : "bg-slate-200"}`} />
+            className={`h-2 flex-1 rounded-full ${x.pos < s.pos || !next ? "bg-emerald-500" : x.id === s.id ? "bg-indigo-600" : "bg-slate-200"}`} />
         ))}
       </ol>
       <p className="mt-2 text-sm">
-        Step {s.pos} of {stages.length}: <strong>{s.name}</strong> · with <strong>{holderName(v, s, members)}</strong>
+        Step {s.pos} of {stages.length}: <strong>{s.name}</strong>
+        {next && <> · with <strong>{holderName(v, s, members)}</strong></>}
         <span className="text-slate-500"> since {when(v.stage_entered_at)}</span>
         {next && <span className="text-slate-500"> · next: {next.name}</span>}
       </p>
@@ -90,8 +91,8 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
               <ul className="mt-3 space-y-1">
                 {s.checklist.map((line, i) => (
                   <li key={i}>
-                    <label className="flex cursor-pointer items-start gap-3 rounded-lg p-2 text-base font-normal text-slate-900 hover:bg-slate-50">
-                      <input type="checkbox" name={`c${i}`} required className="mt-0.5" /> {line}
+                    <label className="mb-0 flex cursor-pointer items-center gap-3 rounded-lg p-2 text-base font-normal text-slate-900 hover:bg-slate-50">
+                      <input type="checkbox" name={`c${i}`} required /> <span>{line}</span>
                     </label>
                   </li>
                 ))}

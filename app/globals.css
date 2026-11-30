@@ -3,7 +3,7 @@
 body { background: #f5f6f8; color: #14181f; font-family: var(--font-geist-sans), Arial, sans-serif; }
 input, select, textarea { @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100; }
 input:disabled { @apply bg-slate-50 text-slate-500; }
-input[type="checkbox"] { @apply h-5 w-5 shrink-0 p-0 accent-indigo-600; }
+input[type="checkbox"] { @apply h-5 w-5 shrink-0 rounded p-0 accent-indigo-600 focus:ring-0; }
 label { @apply mb-1 block text-sm font-medium text-slate-700; }
 h1 { @apply text-2xl font-bold tracking-tight; }
 h2 { @apply text-base font-bold; }
