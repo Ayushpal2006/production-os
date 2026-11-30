@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { holderName, holds, pipeline, session, today } from "@/lib/supabase";
 import { markRead } from "./actions";
+import { Tour } from "./tour";
 import { Alert, Shell, VideoCard } from "./ui";
 
 export default async function MyWork({ searchParams }: PageProps<"/">) {
-  const { error } = await searchParams;
+  const { error, tour } = await searchParams;
   const { sb, me } = await session();
   const [p, nt] = await Promise.all([
     pipeline(sb),
@@ -21,6 +22,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
 
   return (
     <Shell me={me}>
+      <Tour role={me.role} force={tour === "1"} />
       <h1>Hello, {me.name.split(" ")[0]}</h1>
       <p className="muted mt-1">
         {mine.length ? `${mine.length} video${mine.length > 1 ? "s are" : " is"} waiting for you.` : "Nothing is waiting for you right now."}
