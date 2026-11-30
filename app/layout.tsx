@@ -4,7 +4,7 @@ import "./globals.css";
 
 const playfair = Playfair_Display({ variable: "--font-playfair", subsets: ["latin"], weight: "700" });
 
-export const metadata: Metadata = { title: "Production OS", description: "YouTube production tracker with quality gates" };
+export const metadata: Metadata = { title: "TSB Studio", description: "Video production tracker for The Skilled Brains" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

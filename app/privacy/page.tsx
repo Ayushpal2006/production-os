@@ -1,10 +1,10 @@
-export const metadata = { title: "Privacy: Production OS" };
+export const metadata = { title: "Privacy: TSB Studio" };
 
 export default function Privacy() {
   return (
     <main className="mx-auto max-w-2xl px-4 py-12">
       <h1>Privacy</h1>
-      <p className="muted mt-1">Production OS is an internal tool for video production teams. Last updated 30 November 2026.</p>
+      <p className="muted mt-1">TSB Studio is an internal tool for video production teams. Last updated 30 November 2026.</p>
       <div className="card mt-6 space-y-4 text-sm leading-relaxed">
         <section>
           <h2>What we store</h2>

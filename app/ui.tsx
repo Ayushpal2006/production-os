@@ -20,7 +20,7 @@ export function Shell({ me, children }: { me: Member; children: React.ReactNode 
     <>
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50">
         <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
-          <Link href="/" className="flex items-center gap-2.5 font-display text-lg font-semibold"><img src="/icon.png" alt="" width={36} height={36} className="logo rounded-xl" /><span className="hidden md:inline">Production OS</span></Link>
+          <Link href="/" className="flex items-center gap-2.5 font-display text-lg font-semibold"><img src="/icon.png" alt="" width={36} height={36} className="logo rounded-xl" /><span className="hidden md:inline">TSB Studio</span></Link>
           <nav aria-label="Main"><Nav /></nav>
           <Link href="/videos/new" className="btn ml-auto min-h-10 px-4 py-2 text-sm">+ New video</Link>
           <form action={signOut}>

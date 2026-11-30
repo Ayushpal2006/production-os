@@ -1,4 +1,4 @@
-# Production OS
+# TSB Studio (repo: production-os)
 
 Internal tool that runs a YouTube production team: every video moves through fixed stages, each stage has an owner and a checklist, and a checker can send work back to the stage where the mistake was made. Built first for The Skilled Brains; the database already separates organisations and channels.
 

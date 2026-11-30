@@ -119,7 +119,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
           )}
           {next && pm && !holds(me, v, s) && (
             <a className="btn-plain w-full sm:w-auto" target="_blank" rel="noreferrer"
-              href={`https://wa.me/?text=${encodeURIComponent(`${holderName(v, s, members)}, "${v.title}" is waiting for you at step ${s.name}. Open Production OS and finish it.`)}`}>
+              href={`https://wa.me/?text=${encodeURIComponent(`${holderName(v, s, members)}, "${v.title}" is waiting for you at step ${s.name}. Open TSB Studio and finish it.`)}`}>
               Remind on WhatsApp
             </a>
           )}

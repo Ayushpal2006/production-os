@@ -22,7 +22,7 @@ export async function nudge(sb: Awaited<ReturnType<typeof db>>, videoId: string,
       body: JSON.stringify({
         from, to,
         subject: sentBack ? `Sent back to you: ${v.title}` : `Your turn: ${v.title} (${(s as Stage).name})`,
-        text: `${sentBack ? `${(me as Member).name} sent this back: ${sentBack}` : `${(me as Member).name} passed this video to you.`}\n\nStep: ${(s as Stage).name}\nOpen it: ${link}\n\nProduction OS`,
+        text: `${sentBack ? `${(me as Member).name} sent this back: ${sentBack}` : `${(me as Member).name} passed this video to you.`}\n\nStep: ${(s as Stage).name}\nOpen it: ${link}\n\nTSB Studio`,
       }),
     });
   } catch { /* the notice inside the tool is still there */ }
