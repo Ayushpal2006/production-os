@@ -13,9 +13,9 @@ const classes = [
   ["broken_sop", "The process itself is wrong (nobody's error)"],
   ["technical_failure", "Technical failure (nobody's error)"],
 ];
-const links = [["script_url", "Script"], ["footage_url", "Raw footage"], ["review_url", "Edit for review"], ["live_url", "Published video"], ["thumbnail_url", "Thumbnail"]] as const;
+const links = [["script_url", "Script"], ["footage_url", "Raw footage"], ["review_url", "Edit for review"], ["live_url", "YouTube link (unlisted or scheduled until approved)"], ["thumbnail_url", "Thumbnail"]] as const;
 const fieldName: Record<string, string> = {
-  script_url: "the script link", footage_url: "the raw footage link", review_url: "the review link", live_url: "the YouTube link of the uploaded video",
+  script_url: "the script link", footage_url: "the raw footage link", review_url: "the review link", live_url: "the YouTube link of the uploaded video (keep it unlisted or scheduled until approved)",
   edit_minutes: "your edit minutes", planned_publish: "the publish date",
 };
 
