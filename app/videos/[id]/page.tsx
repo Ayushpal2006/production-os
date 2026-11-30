@@ -42,6 +42,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
   const pm = me.role === "pm";
   const canAct = pm || holds(me, v, s);
   const missing = s.requires && !v[s.requires as keyof Video] ? fieldName[s.requires] : null;
+  const linkField = links.map(([k]) => k).find((k) => k === s.requires);
   const late = !!next && !!v.planned_publish && v.planned_publish < today();
   const openFixes = (rj.data ?? []).filter((r) => !r.fixed_at);
 
@@ -78,7 +79,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
             <section key={r.id} className="card border-orange-300 bg-orange-50">
               <h2 className="text-orange-900">Sent back: fix this by {shortDate(r.deadline)}</h2>
               <p className="mt-2 font-semibold">{r.issue} {r.ref && <span className="font-normal text-slate-600">({r.ref})</span>}</p>
-              <p className="mt-1 text-sm">What is expected: {r.expected_fix}</p>
+              {r.expected_fix !== r.issue && <p className="mt-1 text-sm">What is expected: {r.expected_fix}</p>}
             </section>
           ))}
 
@@ -86,19 +87,26 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
             <form action={advance} className="card">
               <input type="hidden" name="id" value={v.id} />
               <input type="hidden" name="count" value={s.checklist.length} />
-              <h2>{s.is_check ? "Check it" : "Finish this step"}</h2>
-              <p className="muted">Tick each line only when it is true.</p>
-              <ul className="mt-3 space-y-1">
-                {s.checklist.map((line, i) => (
-                  <li key={i}>
-                    <label className="mb-0 flex cursor-pointer items-center gap-3 rounded-lg p-2 text-base font-normal text-slate-900 hover:bg-slate-50">
-                      <input type="checkbox" name={`c${i}`} required /> <span>{line}</span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-              {missing && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">First add {missing} under “Links and time”.</p>}
-              <button className="btn mt-4 w-full sm:w-auto">{s.is_check ? "Approve and pass to" : "Done, hand over to"} {next.name} →</button>
+              <h2>{s.is_check ? "Check it" : `Your step: ${s.name}`}</h2>
+              {linkField && (
+                <div className="mt-3">
+                  <label htmlFor={`do_${linkField}`}>Paste {fieldName[linkField]}</label>
+                  <input id={`do_${linkField}`} name={linkField} type="url" placeholder="https://" defaultValue={v[linkField] ?? ""} required />
+                </div>
+              )}
+              {!!s.checklist.length && (
+                <ul className="mt-3 space-y-1">
+                  {s.checklist.map((line, i) => (
+                    <li key={i}>
+                      <label className="mb-0 flex cursor-pointer items-center gap-3 rounded-lg p-2 text-base font-normal text-slate-900 hover:bg-slate-50">
+                        <input type="checkbox" name={`c${i}`} required /> <span>{line}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {missing && !linkField && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">First add {missing} under “Links and time”.</p>}
+              <button className="btn mt-4 w-full sm:w-auto">{s.is_check ? "Approve" : "Done"}, pass to {next.name} →</button>
             </form>
           )}
           {next && !canAct && (
@@ -109,27 +117,33 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
           {s.is_check && canAct && (
             <details className="card border-red-200">
               <summary className="cursor-pointer font-bold text-red-700">Something is wrong? Send it back</summary>
-              <form action={reject} className="mt-4 grid gap-3 sm:grid-cols-2">
+              <form action={reject} className="mt-4 space-y-3">
                 <input type="hidden" name="id" value={v.id} />
-                <div className="sm:col-span-2"><label htmlFor="issue">What exactly is wrong?</label><textarea id="issue" name="issue" rows={2} required /></div>
-                <div><label htmlFor="ref">Where? (time or line)</label><input id="ref" name="ref" placeholder="04:12 or line 18" /></div>
-                <div><label htmlFor="deadline">Fix by</label><input id="deadline" name="deadline" type="date" min={today()} defaultValue={today()} required /></div>
-                <div className="sm:col-span-2"><label htmlFor="fix">What should the fix be?</label><textarea id="fix" name="fix" rows={2} required /></div>
-                <div>
-                  <label htmlFor="origin">Step where the mistake was made</label>
-                  <select id="origin" name="origin" defaultValue={lastMaker?.id}>
-                    {earlier.map((x) => <option key={x.id} value={x.id}>{x.name} ({roleName[x.owner_role]})</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label htmlFor="return">Send the video back to</label>
-                  <select id="return" name="return" defaultValue={lastMaker?.id}>{earlier.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-                </div>
-                <div className="sm:col-span-2">
-                  <label htmlFor="class">Why did it happen?</label>
-                  <select id="class" name="class">{classes.map(([val, label]) => <option key={val} value={val}>{label}</option>)}</select>
-                </div>
-                <button className="btn-warn sm:col-span-2">Send back</button>
+                <div><label htmlFor="issue">What is wrong?</label><textarea id="issue" name="issue" rows={3} required /></div>
+                <p className="muted">It goes back to {lastMaker?.name}, to be fixed today.</p>
+                <details>
+                  <summary className="cursor-pointer text-sm font-semibold text-slate-600">More options</summary>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <div><label htmlFor="ref">Where? (time or line)</label><input id="ref" name="ref" placeholder="04:12 or line 18" /></div>
+                    <div><label htmlFor="deadline">Fix by</label><input id="deadline" name="deadline" type="date" min={today()} defaultValue={today()} required /></div>
+                    <div className="sm:col-span-2"><label htmlFor="fix">What should the fix be?</label><textarea id="fix" name="fix" rows={2} /></div>
+                    <div>
+                      <label htmlFor="origin">Step where the mistake was made</label>
+                      <select id="origin" name="origin" defaultValue={lastMaker?.id}>
+                        {earlier.map((x) => <option key={x.id} value={x.id}>{x.name} ({roleName[x.owner_role]})</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="return">Send the video back to</label>
+                      <select id="return" name="return" defaultValue={lastMaker?.id}>{earlier.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label htmlFor="class">Why did it happen?</label>
+                      <select id="class" name="class">{classes.map(([val, label]) => <option key={val} value={val}>{label}</option>)}</select>
+                    </div>
+                  </div>
+                </details>
+                <button className="btn-warn w-full sm:w-auto">Send back</button>
               </form>
             </details>
           )}
@@ -141,7 +155,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
                 {rj.data.map((r) => (
                   <li key={r.id} className="card text-sm">
                     <p className="font-semibold">{r.issue} {r.ref && <span className="font-normal text-slate-600">({r.ref})</span>}</p>
-                    <p className="mt-1 text-slate-700">Fix: {r.expected_fix}</p>
+                    {r.expected_fix !== r.issue && <p className="mt-1 text-slate-700">Fix: {r.expected_fix}</p>}
                     <p className="mt-1 text-slate-500">
                       {classes.find(([c]) => c === r.class)?.[1]} · made at {stageName(r.origin_stage)} by {name(r.person_id)} · found at {stageName(r.found_stage)} ·{" "}
                       {r.fixed_at ? `fixed ${when(r.fixed_at)}` : `fix by ${shortDate(r.deadline)}`}
@@ -166,7 +180,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
               </div>
             ))}
             <div>
-              <label htmlFor="edit_minutes">Minutes you spent editing</label>
+              <label htmlFor="edit_minutes">Minutes you spent editing (optional)</label>
               <input id="edit_minutes" name="edit_minutes" type="number" min={1} defaultValue={v.edit_minutes ?? ""} disabled={!canAct} />
             </div>
             {canAct && <button className="btn-plain w-full">Save</button>}

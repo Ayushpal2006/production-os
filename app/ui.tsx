@@ -4,11 +4,11 @@ import { Nav } from "./nav";
 import type { Member, Role, Stage, Video } from "@/lib/supabase";
 
 export const roleName: Record<Role, string> = {
-  pm: "Project manager", writer: "Writer", presenter: "Presenter", editor: "Editor", designer: "Designer", lead: "Co-founder",
+  pm: "Project manager", writer: "Writer", presenter: "Presenter", editor: "Editor", senior_editor: "Senior editor", designer: "Designer", lead: "Co-founder",
 };
 const roleColour: Record<Role, string> = {
   pm: "bg-indigo-100 text-indigo-800", writer: "bg-amber-100 text-amber-900", presenter: "bg-pink-100 text-pink-800",
-  editor: "bg-sky-100 text-sky-800", designer: "bg-violet-100 text-violet-800", lead: "bg-slate-200 text-slate-800",
+  editor: "bg-sky-100 text-sky-800", senior_editor: "bg-cyan-100 text-cyan-900", designer: "bg-violet-100 text-violet-800", lead: "bg-slate-200 text-slate-800",
 };
 
 export function RoleChip({ role }: { role: Role }) {
@@ -67,7 +67,7 @@ export function People({ members, v }: { members: Member[]; v?: Record<string, u
           <label htmlFor={role}>{roleName[role]}</label>
           <select id={role} name={`${role}_id`} defaultValue={String(v?.[`${role}_id`] ?? "")}>
             <option value="">Not assigned</option>
-            {members.filter((m) => m.role === role || m.role === "lead" || m.role === "pm").map((m) => (
+            {members.filter((m) => m.role === role || m.role === "lead" || m.role === "pm" || (role === "editor" && m.role === "senior_editor")).map((m) => (
               <option key={m.id} value={m.id}>{m.name} ({roleName[m.role]})</option>
             ))}
           </select>

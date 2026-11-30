@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
-export type Role = "pm" | "writer" | "presenter" | "editor" | "designer" | "lead";
+export type Role = "pm" | "writer" | "presenter" | "editor" | "senior_editor" | "designer" | "lead";
 export type Member = { id: string; org_id: string; name: string; email: string; role: Role };
 export type Stage = {
   id: string; kind: "long" | "short"; pos: number; name: string; owner_role: Role;

@@ -30,7 +30,7 @@ All writes go through database functions in `supabase/migrations/0001_init.sql`.
 ## Set up
 
 1. Create a project at supabase.com (free plan).
-2. In the Supabase SQL editor, run `supabase/migrations/0001_init.sql`, then `0002_manage.sql`.
+2. In the Supabase SQL editor, run `supabase/migrations/0001_init.sql`, then `0002_manage.sql`, `0003_simple_flow.sql` and `0004_senior_editor.sql`, in that order.
 3. Authentication → Providers: enable Google (needs a Google Cloud OAuth client; add the Supabase callback URL it shows you). Email sign-in links work without this.
 4. Authentication → URL configuration: add your site URL and `<site>/auth/callback`.
 5. Copy `.env.example` to `.env.local` and fill in the project URL and anon key.

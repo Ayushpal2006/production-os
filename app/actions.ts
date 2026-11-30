@@ -80,6 +80,9 @@ export async function savePlan(f: FormData) {
 
 export async function advance(f: FormData) {
   const back = `/videos/${str(f, "id")}`;
+  // The link for this step travels with the Done button, so there is one form to fill.
+  const link = ["script_url", "footage_url", "review_url"].find((k) => str(f, k));
+  if (link) await run(back, "update_video", { p_video: str(f, "id"), p: { [link]: str(f, link) } });
   const n = Number(str(f, "count"));
   const checks = Array.from({ length: n }, (_, i) => f.get(`c${i}`) === "on");
   await run(back, "advance", { p_video: str(f, "id"), p_checks: checks });
@@ -90,7 +93,7 @@ export async function reject(f: FormData) {
   const back = `/videos/${str(f, "id")}`;
   await run(back, "reject", {
     p_video: str(f, "id"), p_origin: str(f, "origin"), p_return: str(f, "return"), p_class: str(f, "class"),
-    p_issue: str(f, "issue"), p_ref: str(f, "ref"), p_fix: str(f, "fix"), p_deadline: idOrNull(f, "deadline"),
+    p_issue: str(f, "issue"), p_ref: str(f, "ref"), p_fix: str(f, "fix") || str(f, "issue"), p_deadline: idOrNull(f, "deadline"),
   });
   redirect(back);
 }

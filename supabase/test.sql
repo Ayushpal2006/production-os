@@ -117,4 +117,23 @@ begin
   assert (select count(*) from videos) = 0 and (select count(*) from rejections) = 0 and (select count(*) from events) = 0;
 end $$;
 reset role;
+
+-- The simpler flow replaces the steps of a channel that has no videos; a step with no checklist needs no ticks.
+\i supabase/migrations/0003_simple_flow.sql
+\i supabase/migrations/0004_senior_editor.sql
+set role authenticated;
+do $$
+declare vid uuid;
+begin
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false);
+  assert (select count(*) from stages where kind = 'long') = 7 and (select count(*) from stages where kind = 'short') = 4;
+  vid := create_video((select id from channels limit 1), 'long', 'Simple', null, null, null, null, null, false);
+  perform advance(vid, '{}');
+  perform pg_temp.fails(format($q$select advance(%L, '{}')$q$, vid), 'script url');
+  perform update_video(vid, '{"script_url": "https://x.test/s"}');
+  perform advance(vid, '{}');
+  perform pg_temp.fails(format($q$select advance(%L, '{}')$q$, vid), 'Tick every');
+  perform pg_temp.fails($q$select seed_stages(gen_random_uuid())$q$, 'permission denied');
+end $$;
+reset role;
 select 'ALL GATE TESTS PASSED' as result;
