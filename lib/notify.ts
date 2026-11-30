@@ -43,8 +43,9 @@ export async function sendMail(to: string, subject: string, text: string) {
     const r = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
       method: "POST", headers: h, body: JSON.stringify({ raw: Buffer.from(mime).toString("base64url") }),
     });
+    if (!r.ok) console.error("mail refused:", r.status, (await r.json()).error?.message);
     return r.ok;
-  } catch { return false; }
+  } catch (e) { console.error("mail failed:", e); return false; }
 }
 
 /** Notification on the phone, and an email when `mail` is set, for people on the signed-in person's team. */
@@ -82,5 +83,5 @@ export async function afterMove(sb: Awaited<ReturnType<typeof db>>, videoId: str
     await tell(sb, others, {
       title: note ? `Sent back: ${v.title}` : `Your turn: ${s.name}`, body: note ?? v.title, url: `${origin}/videos/${v.id}`,
     }, !!note);
-  } catch { /* the notice inside the tool is still there */ }
+  } catch (e) { console.error("alerts failed:", e); /* the notice inside the tool is still there */ }
 }

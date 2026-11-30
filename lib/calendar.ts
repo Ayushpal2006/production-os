@@ -17,8 +17,10 @@ export async function googleHeaders() {
     method: "POST",
     body: new URLSearchParams({ client_id: e.id!, client_secret: e.secret!, refresh_token: e.refresh!, grant_type: "refresh_token" }),
   });
-  const t = (await r.json()).access_token;
-  return t ? { Authorization: `Bearer ${t}`, "Content-Type": "application/json" } : null;
+  const j = await r.json();
+  // Google's error names (never the keys) go to the host's log: a silent failure here cost an evening.
+  if (!j.access_token) console.error("google token refused:", r.status, j.error, j.error_description);
+  return j.access_token ? { Authorization: `Bearer ${j.access_token}`, "Content-Type": "application/json" } : null;
 }
 
 export async function removeEvent(eventId: string | null) {
@@ -57,8 +59,10 @@ export async function syncCalendar(
           attendees: to.map((m) => ({ email: m.email })),
         }),
       });
-      eventId = (await r.json()).id ?? null;
+      const j = await r.json();
+      if (!j.id) console.error("calendar event refused:", r.status, j.error?.status, j.error?.message);
+      eventId = j.id ?? null;
     }
     await sb.rpc("set_calendar_event", { p_video: v.id, p_event: eventId });
-  } catch { /* the notice inside the tool is still there */ }
+  } catch (e) { console.error("calendar sync failed:", e); /* the notice inside the tool is still there */ }
 }
