@@ -44,7 +44,7 @@ export default async function Calendar() {
           const noLong = i < 7 && !here.some((v) => v.kind === "long");
           return (
             <li key={d} className={`card flex gap-3 p-2 sm:min-h-28 sm:flex-col sm:gap-1 ${d === start ? "border-indigo-500" : ""}`}>
-              <p className="w-16 shrink-0 text-xs font-semibold text-slate-500 sm:w-auto">
+              <p className="w-24 shrink-0 text-xs font-semibold text-slate-500 sm:w-auto">
                 {part(d, { weekday: "short" })} <span className="text-sm text-slate-900">{part(d, { day: "numeric", month: "short" })}</span>
               </p>
               <div className="min-w-0 flex-1">
