@@ -99,3 +99,18 @@ export async function markRead() {
   await run("/", "mark_read", {});
   redirect("/");
 }
+
+export async function updateMember(f: FormData) {
+  await run("/team", "update_member", { p_member: str(f, "id"), p_name: str(f, "name"), p_role: str(f, "role") });
+  redirect("/team");
+}
+
+export async function removeMember(f: FormData) {
+  await run("/team", "remove_member", { p_member: str(f, "id") });
+  redirect("/team");
+}
+
+export async function deleteVideo(f: FormData) {
+  await run(`/videos/${str(f, "id")}`, "delete_video", { p_video: str(f, "id") });
+  redirect("/board");
+}

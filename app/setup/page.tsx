@@ -11,8 +11,8 @@ export default async function Setup({ searchParams }: PageProps<"/setup">) {
   if ((await sb.rpc("me")).data?.id) redirect("/");
   return (
     <main className="mx-auto max-w-sm px-4 py-16">
-      <h1 className="text-2xl font-bold">Join your team</h1>
-      <p className="mt-1 text-stone-600">
+      <h1>Join your team</h1>
+      <p className="muted mt-1">
         Signed in as {user.email}. If your manager already added this email, leave the fields empty and press the button.
       </p>
       <Alert error={typeof error === "string" ? error : undefined} />

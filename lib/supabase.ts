@@ -59,3 +59,23 @@ export const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "A
 export const when = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 export const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString();
+
+/** Everything the home, board and calendar screens need, in one round of queries. */
+export async function pipeline(sb: Awaited<ReturnType<typeof db>>) {
+  const [st, vi, mb, rj] = await Promise.all([
+    sb.from("stages").select("*").order("pos"),
+    sb.from("videos").select("*").order("planned_publish", { nullsFirst: false }),
+    sb.from("members").select("*").order("name"),
+    sb.from("rejections").select("id, video_id, deadline").is("fixed_at", null),
+  ]);
+  const stages = (st.data ?? []) as Stage[];
+  const videos = (vi.data ?? []) as Video[];
+  const members = (mb.data ?? []) as Member[];
+  const open = rj.data ?? [];
+  const stageOf = new Map(stages.map((s) => [s.id, s]));
+  const lastPos = (kind: string) => Math.max(...stages.filter((s) => s.kind === kind).map((s) => s.pos));
+  const live = (v: Video) => stageOf.get(v.stage_id)!.pos === lastPos(v.kind);
+  const late = (v: Video) => !live(v) && !!v.planned_publish && v.planned_publish < today();
+  const sentBack = new Set(open.map((r) => r.video_id as string));
+  return { stages, videos, members, open, stageOf, lastPos, live, late, sentBack };
+}

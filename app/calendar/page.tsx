@@ -1,17 +1,12 @@
 import Link from "next/link";
-import { session, today, type Stage, type Video } from "@/lib/supabase";
+import { pipeline, session, today, type Video } from "@/lib/supabase";
 import { Shell } from "../ui";
 
 const DAYS = 28;
 
 export default async function Calendar() {
   const { sb, me } = await session();
-  const [st, vi] = await Promise.all([
-    sb.from("stages").select("*"),
-    sb.from("videos").select("*").not("planned_publish", "is", null).order("planned_publish"),
-  ]);
-  const stage = new Map(((st.data ?? []) as Stage[]).map((s) => [s.id, s]));
-  const videos = (vi.data ?? []) as Video[];
+  const p = await pipeline(sb);
   const start = today();
   // Noon UTC keeps the date stable when it is formatted for India.
   const days = Array.from({ length: DAYS }, (_, i) => {
@@ -19,42 +14,41 @@ export default async function Calendar() {
     d.setUTCDate(d.getUTCDate() + i);
     return d.toISOString().slice(0, 10);
   });
-  const late = videos.filter((v) => v.planned_publish! < start && !/^live$/i.test(stage.get(v.stage_id)!.name));
-  const label = (iso: string) =>
-    new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  const part = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-IN", { ...o, timeZone: "UTC" });
+  const lateOnes = p.videos.filter(p.late);
 
   const Item = ({ v }: { v: Video }) => (
     <li>
-      <Link href={`/videos/${v.id}`} className="flex flex-wrap gap-x-2 text-sm">
-        <span className={`rounded px-1.5 text-xs font-semibold ${v.kind === "long" ? "bg-emerald-100 text-emerald-900" : "bg-sky-100 text-sky-900"}`}>
-          {v.kind === "long" ? "Long" : "Short"}
-        </span>
-        <span className="font-semibold">{v.title}</span>
-        <span className="text-stone-600">· {stage.get(v.stage_id)!.name}</span>
+      <Link href={`/videos/${v.id}`}
+        className={`block rounded-md px-2 py-1 text-xs font-semibold leading-snug ${v.kind === "long" ? "bg-indigo-100 text-indigo-900" : "bg-sky-100 text-sky-900"}`}>
+        {v.title}
+        <span className="block font-normal opacity-80">{v.kind === "long" ? "Long" : "Short"} · {p.stageOf.get(v.stage_id)!.name}</span>
       </Link>
     </li>
   );
 
   return (
     <Shell me={me}>
-      <h1 className="mt-6 text-xl font-bold">Publishing calendar</h1>
-      <p className="text-sm text-stone-600">Next {DAYS} days by planned publish date. A day with no long video is marked.</p>
-      {!!late.length && (
-        <section className="card mt-4 border-red-300">
-          <h2 className="font-bold text-red-800">Overdue ({late.length})</h2>
-          <ul className="mt-2 space-y-1">{late.map((v) => <Item key={v.id} v={v} />)}</ul>
+      <h1>Calendar</h1>
+      <p className="muted mt-1">The next four weeks by planned publish date. A day with no long video is marked.</p>
+      {!!lateOnes.length && (
+        <section className="card mt-4 border-red-300 bg-red-50">
+          <h2 className="text-red-800">Late ({lateOnes.length})</h2>
+          <ul className="mt-2 grid gap-2 sm:grid-cols-3">{lateOnes.map((v) => <Item key={v.id} v={v} />)}</ul>
         </section>
       )}
-      <ol className="mt-4 divide-y divide-stone-200">
+      <ol className="mt-4 grid gap-2 sm:grid-cols-7">
         {days.map((d) => {
-          const here = videos.filter((v) => v.planned_publish === d);
+          const here = p.videos.filter((v) => v.planned_publish === d);
           const noLong = !here.some((v) => v.kind === "long");
           return (
-            <li key={d} className="grid gap-1 py-2 sm:grid-cols-[9rem_1fr]">
-              <span className="text-sm font-semibold">{label(d)}</span>
-              <div>
+            <li key={d} className={`card flex gap-3 p-2 sm:min-h-28 sm:flex-col sm:gap-1 ${d === start ? "border-indigo-500" : ""}`}>
+              <p className="w-16 shrink-0 text-xs font-semibold text-slate-500 sm:w-auto">
+                {part(d, { weekday: "short" })} <span className="text-sm text-slate-900">{part(d, { day: "numeric", month: "short" })}</span>
+              </p>
+              <div className="min-w-0 flex-1">
                 {!!here.length && <ul className="space-y-1">{here.map((v) => <Item key={v.id} v={v} />)}</ul>}
-                {noLong && <p className="text-sm text-amber-700">No long video planned</p>}
+                {noLong && <p className="text-xs text-amber-700">No long video</p>}
               </div>
             </li>
           );

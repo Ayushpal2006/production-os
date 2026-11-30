@@ -12,6 +12,7 @@ create function auth.email() returns text language sql stable as $$ select email
 grant usage on schema auth to authenticated;
 grant select on auth.users to authenticated;
 \i supabase/migrations/0001_init.sql
+\i supabase/migrations/0002_manage.sql
 grant usage on schema public to authenticated;
 grant select on all tables in schema public to authenticated;
 
@@ -101,6 +102,19 @@ begin
   perform pg_temp.fails($q$select join_or_create('', '', '')$q$, 'not on any team');
   perform pg_temp.fails(format($q$select load_video(%L, null)$q$, vid), 'permission denied');
   perform pg_temp.fails($q$insert into videos (channel_id, kind, code, title, stage_id) select channel_id, kind, 'X', 'x', id from stages limit 1$q$, 'permission denied');
+
+  -- housekeeping: PM only; no self-lockout; people with work on record stay; deleting a video takes its records
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000003', false);
+  perform pg_temp.fails(format('select delete_video(%L)', vid), 'Only the PM');
+  perform pg_temp.fails(format($q$select update_member(%L, 'X', 'pm')$q$, (me()).id), 'Only the PM');
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false);
+  perform pg_temp.fails(format($q$select update_member(%L, 'Me', 'editor')$q$, (me()).id), 'own PM role');
+  perform pg_temp.fails(format('select remove_member(%L)', (me()).id), 'remove yourself');
+  perform update_member((select id from members where role = 'editor' limit 1), 'Renamed', 'editor');
+  assert (select count(*) from members where name = 'Renamed') = 1;
+  perform pg_temp.fails(format('select remove_member(%L)', (select id from members where role = 'writer' limit 1)), 'work on record');
+  perform delete_video(vid);
+  assert (select count(*) from videos) = 0 and (select count(*) from rejections) = 0 and (select count(*) from events) = 0;
 end $$;
 reset role;
 select 'ALL GATE TESTS PASSED' as result;

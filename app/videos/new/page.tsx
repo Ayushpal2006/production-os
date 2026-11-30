@@ -8,7 +8,7 @@ export default async function NewVideo({ searchParams }: PageProps<"/videos/new"
   const [ch, mb] = await Promise.all([sb.from("channels").select("id, name"), sb.from("members").select("*").order("name")]);
   return (
     <Shell me={me}>
-      <h1 className="mt-6 text-xl font-bold">New video</h1>
+      <h1>New video</h1>
       <Alert error={typeof error === "string" ? error : undefined} />
       <form action={createVideo} className="card mt-4 grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2"><label htmlFor="title">Working title</label><input id="title" name="title" required /></div>

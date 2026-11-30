@@ -1,16 +1,22 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { holderName, holds, session, today, when, type Member, type Stage, type Video } from "@/lib/supabase";
-import { advance, reject, savePlan, saveWork } from "../../actions";
-import { Alert, People, Shell } from "../../ui";
+import { advance, deleteVideo, reject, savePlan, saveWork } from "../../actions";
+import { Alert, People, Shell, roleName, shortDate } from "../../ui";
 
 const classes = [
-  ["execution", "Execution: the maker got it wrong"],
-  ["unclear_instruction", "Unclear instruction"],
-  ["missing_information", "Missing information"],
-  ["coordination", "Coordination or scheduling"],
-  ["broken_sop", "Broken SOP (process fault, nobody's error)"],
+  ["execution", "The maker got it wrong"],
+  ["unclear_instruction", "The instruction was unclear"],
+  ["missing_information", "Information was missing"],
+  ["coordination", "Scheduling or coordination problem"],
+  ["broken_sop", "The process itself is wrong (nobody's error)"],
   ["technical_failure", "Technical failure (nobody's error)"],
 ];
+const links = [["script_url", "Script"], ["footage_url", "Raw footage"], ["review_url", "Edit for review"]] as const;
+const fieldName: Record<string, string> = {
+  script_url: "the script link", footage_url: "the raw footage link", review_url: "the review link",
+  edit_minutes: "your edit minutes", planned_publish: "the publish date",
+};
 
 export default async function VideoPage({ params, searchParams }: PageProps<"/videos/[id]">) {
   const { id } = await params;
@@ -33,121 +39,173 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
   const next = stages.find((x) => x.pos === s.pos + 1);
   const earlier = stages.filter((x) => x.pos < s.pos);
   const lastMaker = [...earlier].reverse().find((x) => !x.is_check);
-  const canAct = me.role === "pm" || holds(me, v, s);
+  const pm = me.role === "pm";
+  const canAct = pm || holds(me, v, s);
+  const missing = s.requires && !v[s.requires as keyof Video] ? fieldName[s.requires] : null;
+  const late = !!next && !!v.planned_publish && v.planned_publish < today();
+  const openFixes = (rj.data ?? []).filter((r) => !r.fixed_at);
 
   return (
     <Shell me={me}>
-      <p className="mt-6 font-mono text-xs text-stone-500">{v.code} · {v.kind}{v.heavy ? " · heavy edit" : ""}</p>
-      <h1 className="text-xl font-bold">{v.title}</h1>
-      <p className="mt-1 text-sm text-stone-700">
-        Stage {s.pos} of {stages.length}: <strong>{s.name}</strong> · with <strong>{holderName(v, s, members)}</strong> since {when(v.stage_entered_at)}
-        {v.planned_publish && <> · publish {v.planned_publish}{v.date_moves > 0 && ` (moved ${v.date_moves}×)`}</>}
-        {v.planned_publish && next && v.planned_publish < today() && <strong className="text-red-700"> · Overdue</strong>}
+      <Link href="/board" className="text-sm font-semibold text-indigo-700">← Board</Link>
+      <h1 className="mt-2">{v.title}</h1>
+      <p className="mt-2 flex flex-wrap items-center gap-1.5">
+        <span className="chip bg-slate-100 font-mono text-slate-600">{v.code}</span>
+        <span className="chip bg-slate-100 text-slate-700">{v.kind === "long" ? "Long video" : "Short"}</span>
+        {v.heavy && <span className="chip bg-violet-100 text-violet-800">Heavy edit</span>}
+        {v.planned_publish && <span className="chip bg-slate-100 text-slate-700">Publish {shortDate(v.planned_publish)}</span>}
+        {v.date_moves > 0 && <span className="chip bg-amber-100 text-amber-900">Date moved {v.date_moves}×</span>}
+        {late && <span className="chip bg-red-100 text-red-800">Late</span>}
+      </p>
+
+      <ol aria-label="Progress" className="mt-5 flex gap-1">
+        {stages.map((x) => (
+          <li key={x.id} title={x.name} aria-current={x.id === s.id ? "step" : undefined}
+            className={`h-2 flex-1 rounded-full ${x.pos < s.pos ? "bg-emerald-500" : x.id === s.id ? "bg-indigo-600" : "bg-slate-200"}`} />
+        ))}
+      </ol>
+      <p className="mt-2 text-sm">
+        Step {s.pos} of {stages.length}: <strong>{s.name}</strong> · with <strong>{holderName(v, s, members)}</strong>
+        <span className="text-slate-500"> since {when(v.stage_entered_at)}</span>
+        {next && <span className="text-slate-500"> · next: {next.name}</span>}
       </p>
       <Alert error={typeof error === "string" ? error : undefined} />
 
-      <form action={saveWork} className="card mt-6 grid gap-3 sm:grid-cols-2">
-        <input type="hidden" name="id" value={v.id} />
-        {([["script_url", "Script link"], ["footage_url", "Raw footage link"], ["review_url", "Edit review link"]] as const).map(([k, label]) => (
-          <div key={k}>
-            <label htmlFor={k}>
-              {label} {v[k] && <a className="font-normal underline" href={v[k]!} target="_blank" rel="noreferrer">open</a>}
-            </label>
-            <input id={k} name={k} type="url" defaultValue={v[k] ?? ""} disabled={!canAct} />
-          </div>
-        ))}
-        <div>
-          <label htmlFor="edit_minutes">Human edit minutes</label>
-          <input id="edit_minutes" name="edit_minutes" type="number" min={1} defaultValue={v.edit_minutes ?? ""} disabled={!canAct} />
-        </div>
-        {canAct && <button className="btn-plain sm:col-span-2">Save links</button>}
-      </form>
-
-      {next && canAct && (
-        <form action={advance} className="card mt-6">
-          <input type="hidden" name="id" value={v.id} />
-          <input type="hidden" name="count" value={s.checklist.length} />
-          <h2 className="font-bold">{s.is_check ? "Pass" : "Hand over"}: tick every line that is true</h2>
-          <ul className="mt-3 space-y-2">
-            {s.checklist.map((line, i) => (
-              <li key={i}>
-                <label className="flex items-start gap-3 text-base font-normal"><input type="checkbox" name={`c${i}`} required /> {line}</label>
-              </li>
-            ))}
-          </ul>
-          <button className="btn mt-4">{s.is_check ? "Pass to" : "Hand over to"} {next.name}</button>
-        </form>
-      )}
-      {next && !canAct && <p className="card mt-6 text-sm text-stone-600">Only {holderName(v, s, members)} or the PM can move this video on.</p>}
-
-      {s.is_check && canAct && (
-        <form action={reject} className="card mt-6 grid gap-3 border-red-200 sm:grid-cols-2">
-          <input type="hidden" name="id" value={v.id} />
-          <h2 className="font-bold sm:col-span-2">Send back</h2>
-          <div>
-            <label htmlFor="origin">Where was the mistake made?</label>
-            <select id="origin" name="origin" defaultValue={lastMaker?.id}>{earlier.map((x) => <option key={x.id} value={x.id}>{x.name} ({x.owner_role})</option>)}</select>
-          </div>
-          <div>
-            <label htmlFor="return">Send the video back to</label>
-            <select id="return" name="return" defaultValue={lastMaker?.id}>{earlier.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-          </div>
-          <div className="sm:col-span-2">
-            <label htmlFor="class">Kind of problem</label>
-            <select id="class" name="class">{classes.map(([val, label]) => <option key={val} value={val}>{label}</option>)}</select>
-          </div>
-          <div className="sm:col-span-2"><label htmlFor="issue">Exact issue</label><textarea id="issue" name="issue" rows={2} required /></div>
-          <div><label htmlFor="ref">Timestamp or line</label><input id="ref" name="ref" placeholder="04:12 or line 18" /></div>
-          <div><label htmlFor="deadline">Fix by</label><input id="deadline" name="deadline" type="date" min={today()} defaultValue={today()} required /></div>
-          <div className="sm:col-span-2"><label htmlFor="fix">Expected fix</label><textarea id="fix" name="fix" rows={2} required /></div>
-          <button className="btn-warn sm:col-span-2">Send back</button>
-        </form>
-      )}
-
-      {me.role === "pm" && (
-        <details className="card mt-6">
-          <summary className="cursor-pointer font-bold">Plan: title, people, date</summary>
-          <form action={savePlan} className="mt-3 grid gap-3 sm:grid-cols-2">
-            <input type="hidden" name="id" value={v.id} />
-            <div className="sm:col-span-2"><label htmlFor="title">Title</label><input id="title" name="title" defaultValue={v.title} required /></div>
-            <div><label htmlFor="planned">Planned publish date</label><input id="planned" name="planned" type="date" defaultValue={v.planned_publish ?? ""} /></div>
-            <label className="flex items-center gap-2 self-end pb-2"><input type="checkbox" name="heavy" defaultChecked={v.heavy} /> Heavy edit</label>
-            <People members={members} v={v} />
-            <button className="btn-plain sm:col-span-2">Save plan</button>
-          </form>
-        </details>
-      )}
-
-      {!!rj.data?.length && (
-        <section className="mt-8">
-          <h2 className="font-bold">Rejections on this video</h2>
-          <ul className="mt-2 space-y-2">
-            {rj.data.map((r) => (
-              <li key={r.id} className="card text-sm">
-                <p className="font-semibold">{r.issue} {r.ref && <span className="font-normal text-stone-600">({r.ref})</span>}</p>
-                <p className="mt-1 text-stone-700">Fix: {r.expected_fix}</p>
-                <p className="mt-1 text-stone-600">
-                  {r.class.replace("_", " ")} · made at {stageName(r.origin_stage)} by {name(r.person_id)} · found at {stageName(r.found_stage)} ·{" "}
-                  {r.fixed_at ? `fixed ${when(r.fixed_at)}` : `fix by ${r.deadline}`}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <section className="mt-8">
-        <h2 className="font-bold">History</h2>
-        <ol className="mt-2 space-y-1 text-sm text-stone-700">
-          {(ev.data ?? []).map((e) => (
-            <li key={e.id}>
-              {when(e.at)} · {name(e.actor_id)} ·{" "}
-              {e.kind === "create" ? "added the video" : e.kind === "date_move" ? `moved the date: ${e.note}`
-                : `${e.kind === "reject" ? "sent back" : "moved"} ${stageName(e.from_stage)} → ${stageName(e.to_stage)}`}
-            </li>
+      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_22rem]">
+        <div className="space-y-6">
+          {openFixes.map((r) => (
+            <section key={r.id} className="card border-orange-300 bg-orange-50">
+              <h2 className="text-orange-900">Sent back: fix this by {shortDate(r.deadline)}</h2>
+              <p className="mt-2 font-semibold">{r.issue} {r.ref && <span className="font-normal text-slate-600">({r.ref})</span>}</p>
+              <p className="mt-1 text-sm">What is expected: {r.expected_fix}</p>
+            </section>
           ))}
-        </ol>
-      </section>
+
+          {next && canAct && (
+            <form action={advance} className="card">
+              <input type="hidden" name="id" value={v.id} />
+              <input type="hidden" name="count" value={s.checklist.length} />
+              <h2>{s.is_check ? "Check it" : "Finish this step"}</h2>
+              <p className="muted">Tick each line only when it is true.</p>
+              <ul className="mt-3 space-y-1">
+                {s.checklist.map((line, i) => (
+                  <li key={i}>
+                    <label className="flex cursor-pointer items-start gap-3 rounded-lg p-2 text-base font-normal text-slate-900 hover:bg-slate-50">
+                      <input type="checkbox" name={`c${i}`} required className="mt-0.5" /> {line}
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              {missing && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">First add {missing} under “Links and time”.</p>}
+              <button className="btn mt-4 w-full sm:w-auto">{s.is_check ? "Approve and pass to" : "Done, hand over to"} {next.name} →</button>
+            </form>
+          )}
+          {next && !canAct && (
+            <p className="card text-sm text-slate-600">This step is with {holderName(v, s, members)}. Only they or the project manager can move it on.</p>
+          )}
+          {!next && <p className="card border-emerald-300 bg-emerald-50 font-semibold text-emerald-900">This video is live.</p>}
+
+          {s.is_check && canAct && (
+            <details className="card border-red-200">
+              <summary className="cursor-pointer font-bold text-red-700">Something is wrong? Send it back</summary>
+              <form action={reject} className="mt-4 grid gap-3 sm:grid-cols-2">
+                <input type="hidden" name="id" value={v.id} />
+                <div className="sm:col-span-2"><label htmlFor="issue">What exactly is wrong?</label><textarea id="issue" name="issue" rows={2} required /></div>
+                <div><label htmlFor="ref">Where? (time or line)</label><input id="ref" name="ref" placeholder="04:12 or line 18" /></div>
+                <div><label htmlFor="deadline">Fix by</label><input id="deadline" name="deadline" type="date" min={today()} defaultValue={today()} required /></div>
+                <div className="sm:col-span-2"><label htmlFor="fix">What should the fix be?</label><textarea id="fix" name="fix" rows={2} required /></div>
+                <div>
+                  <label htmlFor="origin">Step where the mistake was made</label>
+                  <select id="origin" name="origin" defaultValue={lastMaker?.id}>
+                    {earlier.map((x) => <option key={x.id} value={x.id}>{x.name} ({roleName[x.owner_role]})</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="return">Send the video back to</label>
+                  <select id="return" name="return" defaultValue={lastMaker?.id}>{earlier.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+                </div>
+                <div className="sm:col-span-2">
+                  <label htmlFor="class">Why did it happen?</label>
+                  <select id="class" name="class">{classes.map(([val, label]) => <option key={val} value={val}>{label}</option>)}</select>
+                </div>
+                <button className="btn-warn sm:col-span-2">Send back</button>
+              </form>
+            </details>
+          )}
+
+          {!!rj.data?.length && (
+            <section>
+              <h2>Sent-back record</h2>
+              <ul className="mt-2 space-y-2">
+                {rj.data.map((r) => (
+                  <li key={r.id} className="card text-sm">
+                    <p className="font-semibold">{r.issue} {r.ref && <span className="font-normal text-slate-600">({r.ref})</span>}</p>
+                    <p className="mt-1 text-slate-700">Fix: {r.expected_fix}</p>
+                    <p className="mt-1 text-slate-500">
+                      {classes.find(([c]) => c === r.class)?.[1]} · made at {stageName(r.origin_stage)} by {name(r.person_id)} · found at {stageName(r.found_stage)} ·{" "}
+                      {r.fixed_at ? `fixed ${when(r.fixed_at)}` : `fix by ${shortDate(r.deadline)}`}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+
+        <aside className="space-y-6">
+          <form action={saveWork} className="card space-y-3">
+            <input type="hidden" name="id" value={v.id} />
+            <h2>Links and time</h2>
+            {links.map(([k, label]) => (
+              <div key={k}>
+                <label htmlFor={k}>
+                  {label} {v[k] && <a className="font-semibold text-indigo-700 underline" href={v[k]!} target="_blank" rel="noreferrer">open</a>}
+                </label>
+                <input id={k} name={k} type="url" placeholder="Paste the link" defaultValue={v[k] ?? ""} disabled={!canAct} />
+              </div>
+            ))}
+            <div>
+              <label htmlFor="edit_minutes">Minutes you spent editing</label>
+              <input id="edit_minutes" name="edit_minutes" type="number" min={1} defaultValue={v.edit_minutes ?? ""} disabled={!canAct} />
+            </div>
+            {canAct && <button className="btn-plain w-full">Save</button>}
+          </form>
+
+          {pm && (
+            <details className="card">
+              <summary className="cursor-pointer font-bold">Change title, people or date</summary>
+              <form action={savePlan} className="mt-3 space-y-3">
+                <input type="hidden" name="id" value={v.id} />
+                <div><label htmlFor="title">Title</label><input id="title" name="title" defaultValue={v.title} required /></div>
+                <div><label htmlFor="planned">Planned publish date</label><input id="planned" name="planned" type="date" defaultValue={v.planned_publish ?? ""} /></div>
+                <label className="flex items-center gap-2"><input type="checkbox" name="heavy" defaultChecked={v.heavy} /> Heavy edit</label>
+                <People members={members} v={v} />
+                <button className="btn-plain w-full">Save</button>
+              </form>
+              <form action={deleteVideo} className="mt-4 border-t border-slate-100 pt-3">
+                <input type="hidden" name="id" value={v.id} />
+                <label className="flex items-start gap-2 font-normal">
+                  <input type="checkbox" required className="mt-0.5" /> Delete this video and its whole history. This cannot be undone.
+                </label>
+                <button className="mt-2 w-full py-2 text-sm font-semibold text-red-700">Delete video</button>
+              </form>
+            </details>
+          )}
+
+          <section className="card">
+            <h2>History</h2>
+            <ol className="mt-2 space-y-2 text-sm text-slate-700">
+              {(ev.data ?? []).map((e) => (
+                <li key={e.id}>
+                  <span className="block text-xs text-slate-500">{when(e.at)} · {name(e.actor_id)}</span>
+                  {e.kind === "create" ? "Added the video" : e.kind === "date_move" ? `Moved the date: ${e.note}`
+                    : `${e.kind === "reject" ? "Sent back" : "Moved"} ${stageName(e.from_stage)} → ${stageName(e.to_stage)}`}
+                </li>
+              ))}
+            </ol>
+          </section>
+        </aside>
+      </div>
     </Shell>
   );
 }
