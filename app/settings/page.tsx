@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { pushReady } from "@/lib/notify";
 import { session, type Stage } from "@/lib/supabase";
 import { calendarCanConnect, calendarReady } from "@/lib/calendar";
@@ -79,7 +80,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
         <p className="muted mt-2">
           On a phone, open the browser menu and choose “Add to Home screen”. On a laptop, use the install icon in the address bar. TSB Studio then opens in its own window.
         </p>
-        <p className="mt-3"><a className="text-sm font-semibold text-indigo-700 underline" href="/?tour=1">Show the welcome tour again</a></p>
+        <p className="mt-3"><Link className="text-sm font-semibold text-indigo-700 underline" href="/?tour=1">Show the welcome tour again</Link></p>
       </section>
     </Shell>
   );
