@@ -5,16 +5,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { holderName, holds, session, stepDue, today, when, type Member, type Stage, type Video } from "@/lib/supabase";
 import { advance, deleteVideo, reject, savePlan, saveWork } from "../../actions";
-import { Alert, People, Shell, roleName, shortDate } from "../../ui";
+import { Alert, People, Shell, classes, roleName, shortDate } from "../../ui";
 
-const classes = [
-  ["execution", "The maker got it wrong"],
-  ["unclear_instruction", "The instruction was unclear"],
-  ["missing_information", "Information was missing"],
-  ["coordination", "Scheduling or coordination problem"],
-  ["broken_sop", "The process itself is wrong (nobody's error)"],
-  ["technical_failure", "Technical failure (nobody's error)"],
-];
 const links = [["script_url", "Script"], ["footage_url", "Raw footage"], ["review_url", "Edit for review"], ["live_url", "YouTube link (unlisted or scheduled until approved)"], ["thumbnail_url", "Thumbnail"]] as const;
 const fieldName: Record<string, string> = {
   script_url: "the script link", footage_url: "the raw footage link", review_url: "the review link", live_url: "the YouTube link of the uploaded video (keep it unlisted or scheduled until approved)",

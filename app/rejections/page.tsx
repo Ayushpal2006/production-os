@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { daysAgo, session, today, type Member, type Stage } from "@/lib/supabase";
-import { Shell } from "../ui";
+import { Shell, shortDate, why } from "../ui";
 
 export default async function Rejections() {
   const { sb, me } = await session();
@@ -33,7 +33,7 @@ export default async function Rejections() {
         const [pid, cls] = key.split("|");
         return (
           <p key={key} className="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm">
-            <strong>{name(pid)}</strong>: {n} × {cls.replace("_", " ")} in 30 days. Time for a root-cause talk.
+            <strong>{name(pid)}</strong>: {n} × “{why(cls)}” in 30 days. Time for a root-cause talk.
           </p>
         );
       })}
@@ -46,9 +46,9 @@ export default async function Rejections() {
             </Link>
             <p className="mt-1">{r.issue} {r.ref && <span className="text-slate-600">({r.ref})</span>}</p>
             <p className="mt-1 text-slate-600">
-              {r.class.replace("_", " ")} · made at {stage.get(r.origin_stage)?.name} by {name(r.person_id)} · found at {stage.get(r.found_stage)?.name}
+              {why(r.class)} · made at {stage.get(r.origin_stage)?.name} by {name(r.person_id)} · found at {stage.get(r.found_stage)?.name}
               {escaped(r) && <strong className="text-red-700"> · escaped a gate</strong>} ·{" "}
-              {r.fixed_at ? <span className="chip bg-emerald-100 text-emerald-800">Fixed</span> : r.deadline < today() ? <strong className="text-red-700">past deadline {r.deadline}</strong> : `fix by ${r.deadline}`}
+              {r.fixed_at ? <span className="chip bg-emerald-100 text-emerald-800">Fixed</span> : r.deadline < today() ? <strong className="text-red-700">past deadline {shortDate(r.deadline)}</strong> : `fix by ${shortDate(r.deadline)}`}
             </p>
           </li>
         ))}

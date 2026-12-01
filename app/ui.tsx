@@ -58,6 +58,17 @@ export function VideoCard({ v, stage, holder, late, sentBack, due }: { v: Video;
   );
 }
 
+/** Why a piece of work was sent back: the stored word and what people read. */
+export const classes = [
+  ["execution", "The maker got it wrong"],
+  ["unclear_instruction", "The instruction was unclear"],
+  ["missing_information", "Information was missing"],
+  ["coordination", "Scheduling or coordination problem"],
+  ["broken_sop", "The process itself is wrong (nobody's error)"],
+  ["technical_failure", "Technical failure (nobody's error)"],
+];
+export const why = (c: string) => classes.find(([k]) => k === c)?.[1] ?? c;
+
 export const shortDate = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 

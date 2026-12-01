@@ -14,12 +14,13 @@ export type Ev = { video_id: string; actor_id: string | null; kind: string; from
 export type Score = { done: number; dated: number; onTime: number; days: number; sentBack: number };
 
 /**
- * One row per person, from the hand-over history alone. A step counts for whoever pressed Done.
+ * One row per person, from the hand-over history alone. A step counts for the person it was given to on that video;
+ * when nobody was given it (or it is the project manager's own step), for whoever pressed Done.
  * "On time" is judged only for steps of videos that have a publish date.
  */
 export function scores(
   events: Ev[], videos: { id: string; planned_publish: string | null }[], stages: { id: string; days_before: number }[],
-  sentBackTo: (string | null)[],
+  sentBackTo: (string | null)[], holder?: (videoId: string, stageId: string) => string | null | undefined,
 ) {
   const out = new Map<string, Score>();
   const row = (id: string) => out.get(id) ?? out.set(id, { done: 0, dated: 0, onTime: 0, days: 0, sentBack: 0 }).get(id)!;
@@ -29,7 +30,7 @@ export function scores(
   const entered = new Map<string, string>(); // video -> when it reached its current step
   for (const e of sorted) {
     if (e.kind === "advance" && e.actor_id && e.from_stage) {
-      const r = row(e.actor_id);
+      const r = row(holder?.(e.video_id, e.from_stage) ?? e.actor_id);
       r.done++;
       const since = entered.get(e.video_id);
       if (since) r.days += (Date.parse(e.at) - Date.parse(since)) / 864e5;
