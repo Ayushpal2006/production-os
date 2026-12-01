@@ -15,7 +15,16 @@ const idOrNull = (f: FormData, k: string) => str(f, k) || null;
 async function run(back: string, fn: string, args: Record<string, unknown>) {
   const sb = await db();
   const { data, error } = await sb.rpc(fn, args);
-  if (error) redirect(`${back}?error=${encodeURIComponent(error.message)}`);
+  if (error) {
+    let msg = error.message;
+    // P0001 is a rule we wrote in plain words. Anything else is a database fault: log it, show only a reference.
+    if (error.code !== "P0001") {
+      const ref = crypto.randomUUID().slice(0, 8);
+      console.error(`error ${ref}: ${fn} ${error.code} ${error.message}`);
+      msg = `Something went wrong. Please try again. Reference: ${ref}`;
+    }
+    redirect(`${back}?error=${encodeURIComponent(msg)}`);
+  }
   revalidatePath("/", "layout");
   return data;
 }

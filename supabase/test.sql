@@ -238,4 +238,19 @@ begin
   assert jsonb_array_length(d->'subs') = 1 and jsonb_array_length(d->'videos') >= 1;
 end $$;
 reset role;
+
+\i supabase/migrations/0011_video_code.sql
+set role authenticated;
+do $$
+declare ch uuid; a uuid; b uuid; c uuid;
+begin
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false);
+  select id into ch from channels limit 1;
+  a := create_video(ch, 'short', 'Code A', null, null, null, null, null, false);
+  b := create_video(ch, 'short', 'Code B', null, null, null, null, null, false);
+  perform delete_video(a);
+  c := create_video(ch, 'short', 'Code C', null, null, null, null, null, false); -- failed before 0011
+  assert (select code from videos where id = c) <> (select code from videos where id = b);
+end $$;
+reset role;
 select 'ALL GATE TESTS PASSED' as result;
