@@ -253,4 +253,7 @@ begin
   assert (select code from videos where id = c) <> (select code from videos where id = b);
 end $$;
 reset role;
+
+\i supabase/migrations/0012_one_date.sql
+do $$ begin assert not exists (select 1 from stages where days_before <> 0); end $$;
 select 'ALL GATE TESTS PASSED' as result;

@@ -15,7 +15,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
   const mine = p.videos.filter((v) => !p.live(v) && holds(me, v, p.stageOf.get(v.stage_id)!));
   const others = p.videos.filter((v) => !p.live(v) && !mine.includes(v));
   const facts = [
-    ["Late", p.videos.filter(p.late).length, "Past the due date of their step"],
+    ["Late", p.videos.filter(p.late).length, "Past their publish date"],
     ["Sent back, not fixed", p.open.length, "Waiting for a correction"],
     ["Fix overdue", p.open.filter((r) => r.deadline < today()).length, "Correction past its deadline"],
     ["Date changed", p.videos.filter((v) => v.date_moves > 0).length, "Publish date was moved"],

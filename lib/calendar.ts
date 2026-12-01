@@ -32,7 +32,7 @@ export async function removeEvent(eventId: string | null) {
 }
 
 /**
- * Puts the video's current step in the calendar of whoever holds it, on the step's due date, and removes the previous step's event.
+ * Puts the video's current step in the calendar of whoever holds it, on the publish date, and removes the previous step's event.
  * Google emails the invite, so this is also the "your turn" email. A calendar failure never blocks the hand-over.
  */
 export async function syncCalendar(
@@ -47,15 +47,16 @@ export async function syncCalendar(
     let eventId: string | null = null;
     const to = holders.filter((m) => m.calendar_sync !== false);
     if (to.length) {
-      // A step with no date, or one already overdue, lands on today so the invite still arrives as a nudge.
+      // A step with no date, or one due today or earlier, lands in the next half hour: Google sends no invite for a time already past.
       const due = day ?? stepDue(v, s);
-      const d = due && due > today() ? due : today();
+      const start = due && due > today() ? new Date(`${due}T10:00:00+05:30`) : new Date(Math.ceil((Date.now() + 15 * 60e3) / 1800e3) * 1800e3);
+      const end = new Date(start.getTime() + 1800e3);
       const r = await fetch(`${api}?sendUpdates=all`, {
         method: "POST", headers: h,
         body: JSON.stringify({
           summary: `${s.name}: ${v.title}`,
           description: `${note ? `${note}\n\n` : ""}Open it: ${origin}/videos/${v.id}\n\nSent by TSB Studio. Switch these off in Settings.`,
-          start: { dateTime: `${d}T10:00:00+05:30` }, end: { dateTime: `${d}T10:30:00+05:30` },
+          start: { dateTime: start.toISOString() }, end: { dateTime: end.toISOString() },
           attendees: to.map((m) => ({ email: m.email })),
         }),
       });

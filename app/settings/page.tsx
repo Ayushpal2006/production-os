@@ -25,7 +25,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
           <input type="checkbox" name="on" defaultChecked={on} /> Sync my tasks with my Google Calendar
         </label>
         <p className="muted mt-2">
-          When this is on, every task that reaches you arrives as a calendar invite on its due date, at {me.email}. It moves or disappears when the task does.
+          When this is on, every task that reaches you arrives as a calendar invite on the video’s publish date, at {me.email}. It moves or disappears when the task does.
         </p>
         {!calendarReady() && <p className="mt-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">Calendar invites are not switched on for the studio yet.</p>}
         <Go className="btn mt-4">Save</Go>
@@ -58,17 +58,17 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
 
       {me.role === "pm" && (
         <section id="steps" className="card mt-4 max-w-xl">
-          <h2>Steps: due days and guides</h2>
-          <p className="muted mt-2">For each step: how many days before publishing it must be finished, and a link to its “how to do this step” document.</p>
+          <h2>Steps: guides</h2>
+          <p className="muted mt-2">For each step: a link to its “how to do this step” document. Every step is due on the video’s publish date.</p>
           <ul className="mt-3 space-y-4">
-            {stages.filter((x) => x.days_before > 0 || x.sop_url).map((x) => (
+            {stages.filter((x) => x.name !== "Published").map((x) => (
               <li key={x.id}>
-                <form action={setStage} className="grid grid-cols-[5rem_1fr] items-end gap-2 sm:grid-cols-[5rem_1fr_auto]">
+                <form action={setStage} className="grid items-end gap-2 sm:grid-cols-[1fr_auto]">
                   <input type="hidden" name="id" value={x.id} />
-                  <p className="col-span-2 text-sm font-bold sm:col-span-3">{x.name} <span className="font-normal text-slate-500">({x.kind === "long" ? "long video" : "Short"})</span></p>
-                  <div><label htmlFor={`days-${x.id}`}>Days</label><input id={`days-${x.id}`} name="days" type="number" min={0} max={60} defaultValue={x.days_before} required /></div>
+                  <p className="text-sm font-bold sm:col-span-2">{x.name} <span className="font-normal text-slate-500">({x.kind === "long" ? "long video" : "Short"})</span></p>
+                  <input type="hidden" name="days" value={x.days_before} />
                   <div><label htmlFor={`sop-${x.id}`}>Guide link</label><input id={`sop-${x.id}`} name="sop" type="url" placeholder="https://" defaultValue={x.sop_url ?? ""} /></div>
-                  <Go className="btn-plain col-span-2 sm:col-span-1">Save</Go>
+                  <Go className="btn-plain">Save</Go>
                 </form>
               </li>
             ))}

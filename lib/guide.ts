@@ -25,7 +25,7 @@ export const guides: Record<GuideRole, Guide> = {
     job: "You write a script that can be shot exactly as written.",
     get: "A video with a title and a publish date.",
     give: "One Google Doc with the script. The link goes in TSB Studio.",
-    due: "Long video: 6 days before publishing. Short: 3 days before.",
+    due: "In time for the video to go out on its publish date. Earlier is better: three more people work after you.",
     rules: [
       "Four parts, in this order: Hook, Proof, Process, CTA.",
       "A long video runs about 12 minutes.",
@@ -48,7 +48,7 @@ export const guides: Record<GuideRole, Guide> = {
     job: "You record the script on camera and give the editor everything in one folder.",
     get: "A script that has passed the check.",
     give: "One folder per video with all the footage. The link goes in TSB Studio.",
-    due: "4 days before publishing. Long videos are shot on Friday.",
+    due: "In time for the edit. Long videos are shot on Friday.",
     rules: [
       "Read the whole script before you record.",
       "Record every part: Hook, Proof, Process, CTA.",
@@ -71,7 +71,7 @@ export const guides: Record<GuideRole, Guide> = {
     job: "You turn the script and the footage into a finished video that passes the review the first time.",
     get: "The script link and the footage folder link.",
     give: "A review link of the edit. The link goes in TSB Studio.",
-    due: "2 days before publishing, for long videos and Shorts.",
+    due: "In time for review before the publish date. Target: 1 long video and 2 to 3 Shorts a day.",
     rules: [
       "Follow the script order: Hook, Proof, Process, CTA.",
       "On-screen text: English only, one message per frame, spelling checked.",
@@ -94,7 +94,7 @@ export const guides: Record<GuideRole, Guide> = {
     job: "You make the thumbnail for a video that is about to publish.",
     get: "A reminder one day before the video publishes, with the title.",
     give: "The thumbnail file. Its link goes in the Thumbnail field of the video.",
-    due: "One day before publishing.",
+    due: "Before the publish date.",
     rules: [
       "The face must look like the real person.",
       "Text on the thumbnail is English only and short.",

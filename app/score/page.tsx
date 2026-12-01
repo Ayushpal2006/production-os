@@ -31,7 +31,7 @@ export default async function Scorecard() {
           );
         })}
       </ul>
-      <p className="muted mt-3">On time = the step was finished on or before its due date. Steps of videos with no publish date are not judged.</p>
+      <p className="muted mt-3">On time = the step was finished on or before the video’s publish date. Steps of videos with no publish date are not judged.</p>
     </Shell>
   );
 }

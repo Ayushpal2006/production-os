@@ -3,13 +3,13 @@ import { guideFor } from "@/lib/guide";
 import { session, type Role } from "@/lib/supabase";
 import { RoleChip, Shell } from "../ui";
 
-/** What each role answers for. Kept to three lines a person can remember. */
+/** What each role answers for: its targets (KPIs). Kept to lines a person can remember. */
 const owns: Record<Role, string[]> = {
   pm: ["Every video has an owner, a date and a next step", "Scripts and final edits are checked the same day they arrive", "One long video goes out every day"],
-  writer: ["Scripts that are ready on or before their due date", "Scripts that follow Hook, Proof, Process, CTA and pass the check first time", "Every fact and price has a source"],
-  presenter: ["Shoots done on or before their due date", "Clean audio and complete takes, so nothing needs a re-shoot", "Footage link handed over the same day"],
-  editor: ["Edits ready for review on or before their due date", "Edits that pass the final review first time", "English-only on-screen text, one message per frame"],
-  senior_editor: ["Edits ready for review on or before their due date", "Edits that pass the final review first time", "Helping other editors reach the same standard"],
+  writer: ["A script for every long video and every Short on the plan", "Scripts that follow Hook, Proof, Process, CTA and pass the check first time", "More views is the goal. The views number comes here when YouTube is connected"],
+  presenter: ["Shoots done in time for the edit", "Clean audio and complete takes, so nothing needs a re-shoot", "Footage link handed over the same day"],
+  editor: ["1 long video and 2 to 3 Shorts a day", "Edits that pass the final review first time", "More views is the goal. The views number comes here when YouTube is connected"],
+  senior_editor: ["1 long video and 2 to 3 Shorts a day", "Edits that pass the final review first time", "Helping other editors reach the same standard", "More views is the goal. The views number comes here when YouTube is connected"],
   designer: ["The thumbnail ready the day before the video publishes", "The thumbnail link pasted on the video page", "Faces that look like the real person"],
   lead: ["Clear priorities for the channel", "Fast answers when the team is blocked", "The same rules for everyone, co-founders included"],
 };
@@ -24,7 +24,7 @@ export default async function MyRole() {
       <p className="mt-2"><RoleChip role={me.role} /></p>
 
       <section className="card mt-6">
-        <h2>What you answer for</h2>
+        <h2>Your targets</h2>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{owns[me.role].map((x) => <li key={x}>{x}</li>)}</ul>
       </section>
 
@@ -44,7 +44,7 @@ export default async function MyRole() {
           <ul className="mt-2 space-y-2 text-sm">
             {mySteps.map((s) => (
               <li key={s.id}>
-                <span className="font-bold">{s.name}</span> <span className="text-slate-500">({s.kind === "long" ? "long video" : "Short"}, due {s.days_before} day{s.days_before === 1 ? "" : "s"} before publishing)</span>{" "}
+                <span className="font-bold">{s.name}</span> <span className="text-slate-500">({s.kind === "long" ? "long video" : "Short"})</span>{" "}
                 <a className="font-semibold text-indigo-700 underline" href={s.sop_url ?? `/guide?role=${guideFor(s.owner_role) ?? ""}`} target="_blank" rel="noreferrer">How to do it</a>
               </li>
             ))}
