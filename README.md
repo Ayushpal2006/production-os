@@ -2,9 +2,9 @@
 
 Internal tool that runs a YouTube production team: every video moves through fixed stages, each stage has an owner and a checklist, and a checker can send work back to the stage where the mistake was made. Built first for The Skilled Brains; the database already separates organisations and channels.
 
-Status: version 0.1. The database rules are tested (`supabase/test.sql`). The screens were run against a live Supabase project on 2026-11-30: sign-in by email link, team setup, new video, hand-over, a blocked gate, a rejection and the log all worked.
+Status: version 1.0, ready for the team (2026-12-01). Live at https://production-os-blush.vercel.app. Database rules are tested (`supabase/test.sql`, migrations 0001 to 0010). On 2026-12-01 one long video was taken through every step on the live site. Not yet checked: install and notifications on a real phone, the automatic morning run, the Monday summary.
 
-## What version 0.1 does
+## What it does
 
 | Screen | What it shows |
 |---|---|
@@ -16,7 +16,20 @@ Status: version 0.1. The database rules are tested (`supabase/test.sql`). The sc
 | Sent back (`/rejections`) | Error log, repeat-error warnings (3 of the same kind by one person in 30 days), escaped-gate flag |
 | Team (`/team`) | PM adds people, changes name or role, removes people with no work on record |
 
-Not built yet: shoot and edit calendars, scorecards and reports, email alerts, YouTube analytics, editing the stages and checklists from the screen (they are seeded in SQL).
+Added after version 0.1:
+
+| Screen or job | What it does |
+|---|---|
+| Step due dates | Each step is due a set number of days before the publish date (Settings, project manager) |
+| Alerts | Google Calendar invite per step, phone notification when a video reaches you, one morning email for overdue work (`/api/cron`, 9:00 IST), Monday summary to the project manager |
+| Idea bank (`/ideas`) | Anyone drops an idea; a date turns it into a video |
+| Scorecard (`/score`), My role (`/me`) | Steps finished, on time, days per step, sent back; worked out from hand-overs |
+| Learn your role (`/guide`) | The SOPs as a five-level game per role; the Team page shows who finished |
+| Welcome tour | Points at the real controls one at a time and blurs the rest |
+| Repurpose | A Short can link the long video it is cut from |
+| Settings (`/settings`) | Calendar and phone notification switches, install as an app |
+
+Not built yet: YouTube and Instagram numbers, editing the step list and checklists from the screen, a channel switcher, a tour inside the video page.
 
 ## How the rules are enforced
 
