@@ -1,3 +1,4 @@
+import { Go } from "../go";
 import { session, today } from "@/lib/supabase";
 import { addIdea, deleteIdea, planIdea } from "../actions";
 import { Alert, Shell } from "../ui";
@@ -26,7 +27,7 @@ export default async function Ideas({ searchParams }: PageProps<"/ideas">) {
         <div><label htmlFor="title">New idea</label><input id="title" name="title" required placeholder="Working title" /></div>
         <div><label htmlFor="kind">Type</label><select id="kind" name="kind"><option value="long">Long video</option><option value="short">Short</option></select></div>
         <div className="sm:col-span-2"><label htmlFor="note">Note (optional)</label><input id="note" name="note" placeholder="Angle, reference link, why now" /></div>
-        <button className="btn sm:col-span-2 sm:justify-self-start">Add idea</button>
+        <Go className="btn sm:col-span-2 sm:justify-self-start">Add idea</Go>
       </form>
 
       {!list.length && <p className="card mt-4 text-sm text-slate-600">No ideas yet. Add the first one above.</p>}
@@ -40,11 +41,11 @@ export default async function Ideas({ searchParams }: PageProps<"/ideas">) {
                 <form action={planIdea} className="flex flex-wrap items-end gap-2">
                   <input type="hidden" name="id" value={i.id} />
                   <div><label htmlFor={`d-${i.id}`}>Publish date</label><input id={`d-${i.id}`} name="date" type="date" min={today()} required /></div>
-                  <button className="btn-plain">Plan it</button>
+                  <Go className="btn-plain">Plan it</Go>
                 </form>
               )}
               {(canPlan || i.created_by === me.id) && (
-                <form action={deleteIdea}><input type="hidden" name="id" value={i.id} /><button className="py-3 text-sm font-semibold text-slate-500 underline">Remove</button></form>
+                <form action={deleteIdea}><input type="hidden" name="id" value={i.id} /><Go className="py-3 text-sm font-semibold text-slate-500 underline">Remove</Go></form>
               )}
             </div>
           </li>

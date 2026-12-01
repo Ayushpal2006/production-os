@@ -1,3 +1,4 @@
+import { Go } from "./go";
 import Link from "next/link";
 import { holderName, holds, pipeline, session, today } from "@/lib/supabase";
 import { markRead } from "./actions";
@@ -39,7 +40,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
         <section className="card mt-6 border-amber-300 bg-amber-50">
           <div className="flex items-center justify-between gap-3">
             <h2>New for you</h2>
-            <form action={markRead}><button className="text-sm font-semibold text-amber-900 underline">Mark all read</button></form>
+            <form action={markRead}><Go className="text-sm font-semibold text-amber-900 underline">Mark all read</Go></form>
           </div>
           <ul className="mt-2 space-y-1.5 text-sm">
             {nt.data.map((n) => (

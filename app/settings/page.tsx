@@ -1,3 +1,4 @@
+import { Go } from "../go";
 import Link from "next/link";
 import { pushReady } from "@/lib/notify";
 import { session, type Stage } from "@/lib/supabase";
@@ -27,7 +28,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
           When this is on, every task that reaches you arrives as a calendar invite on its due date, at {me.email}. It moves or disappears when the task does.
         </p>
         {!calendarReady() && <p className="mt-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">Calendar invites are not switched on for the studio yet.</p>}
-        <button className="btn mt-4">Save</button>
+        <Go className="btn mt-4">Save</Go>
       </form>
 
       <section className="card mt-4 max-w-xl">
@@ -67,7 +68,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
                   <p className="col-span-2 text-sm font-bold sm:col-span-3">{x.name} <span className="font-normal text-slate-500">({x.kind === "long" ? "long video" : "Short"})</span></p>
                   <div><label htmlFor={`days-${x.id}`}>Days</label><input id={`days-${x.id}`} name="days" type="number" min={0} max={60} defaultValue={x.days_before} required /></div>
                   <div><label htmlFor={`sop-${x.id}`}>Guide link</label><input id={`sop-${x.id}`} name="sop" type="url" placeholder="https://" defaultValue={x.sop_url ?? ""} /></div>
-                  <button className="btn-plain col-span-2 sm:col-span-1">Save</button>
+                  <Go className="btn-plain col-span-2 sm:col-span-1">Save</Go>
                 </form>
               </li>
             ))}

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/supabase";
 import { removeEvent } from "@/lib/calendar";
@@ -66,6 +67,12 @@ export async function addMember(f: FormData) {
   redirect("/team");
 }
 
+// Calendar invite and phone alert go out after the page has answered, so a save does not wait on Google.
+async function later(...a: Parameters<typeof afterMove> extends [unknown, ...infer R] ? R : never) {
+  const sb = await db();
+  after(() => afterMove(sb, ...a));
+}
+
 export async function createVideo(f: FormData) {
   const id = await run("/videos/new", "create_video", {
     p_channel: str(f, "channel"), p_kind: str(f, "kind"), p_title: str(f, "title"), p_planned: idOrNull(f, "planned"),
@@ -73,7 +80,7 @@ export async function createVideo(f: FormData) {
     p_designer: idOrNull(f, "designer_id"), p_heavy: f.get("heavy") === "on",
   });
   if (str(f, "source")) await run(`/videos/${id}`, "set_source", { p_video: id, p_url: str(f, "source") });
-  await afterMove(await db(), String(id), (await headers()).get("origin") ?? "");
+  await later(String(id), (await headers()).get("origin") ?? "");
   redirect(`/videos/${id}`);
 }
 
@@ -97,7 +104,7 @@ export async function savePlan(f: FormData) {
   });
   if (f.has("source")) await run(back, "set_source", { p_video: str(f, "id"), p_url: str(f, "source") });
   if (str(f, "planned")) await run(back, "move_date", { p_video: str(f, "id"), p_date: str(f, "planned") });
-  await afterMove(await db(), str(f, "id"), (await headers()).get("origin") ?? "");
+  await later(str(f, "id"), (await headers()).get("origin") ?? "");
   redirect(back);
 }
 
@@ -109,7 +116,7 @@ export async function advance(f: FormData) {
   const n = Number(str(f, "count"));
   const checks = Array.from({ length: n }, (_, i) => f.get(`c${i}`) === "on");
   await run(back, "advance", { p_video: str(f, "id"), p_checks: checks });
-  await afterMove(await db(), str(f, "id"), (await headers()).get("origin") ?? "");
+  await later(str(f, "id"), (await headers()).get("origin") ?? "");
   redirect(back);
 }
 
@@ -119,7 +126,7 @@ export async function reject(f: FormData) {
     p_video: str(f, "id"), p_origin: str(f, "origin"), p_return: str(f, "return"), p_class: str(f, "class"),
     p_issue: str(f, "issue"), p_ref: str(f, "ref"), p_fix: str(f, "fix") || str(f, "issue"), p_deadline: idOrNull(f, "deadline"),
   });
-  await afterMove(await db(), str(f, "id"), (await headers()).get("origin") ?? "", `Sent back: ${str(f, "issue")}`, idOrNull(f, "deadline"));
+  await later(str(f, "id"), (await headers()).get("origin") ?? "", `Sent back: ${str(f, "issue")}`, idOrNull(f, "deadline"));
   redirect(back);
 }
 
@@ -155,7 +162,7 @@ export async function deleteIdea(f: FormData) {
 
 export async function planIdea(f: FormData) {
   const id = await run("/ideas", "plan_idea", { p_idea: str(f, "id"), p_date: idOrNull(f, "date") });
-  await afterMove(await db(), String(id), (await headers()).get("origin") ?? "");
+  await later(String(id), (await headers()).get("origin") ?? "");
   redirect("/ideas");
 }
 

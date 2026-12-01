@@ -1,3 +1,4 @@
+import { Go } from "../go";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/supabase";
@@ -35,12 +36,12 @@ export default async function Setup({ searchParams }: PageProps<"/setup">) {
               <div><label htmlFor="name">Your name</label><input id="name" name="name" required /></div>
               <div><label htmlFor="org">Company</label><input id="org" name="org" required /></div>
               <div><label htmlFor="channel">Channel name</label><input id="channel" name="channel" required /></div>
-              <button className="btn w-full">Create team</button>
+              <Go className="btn w-full">Create team</Go>
             </form>
           </>
         )}
         <p className="muted mt-6">Signed in as {user.email}</p>
-        <form action={signOut}><button className="mt-1 text-sm font-bold text-slate-600 underline">Use another account</button></form>
+        <form action={signOut}><Go className="mt-1 text-sm font-bold text-slate-600 underline">Use another account</Go></form>
       </div>
     </main>
   );

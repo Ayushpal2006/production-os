@@ -1,3 +1,4 @@
+import { Go } from "../../go";
 import { headers } from "next/headers";
 import { guideFor } from "@/lib/guide";
 import Link from "next/link";
@@ -115,7 +116,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
                 </ul>
               )}
               {missing && !linkField && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">First add {missing} under “Links and time”.</p>}
-              <button className="btn mt-4 w-full sm:w-auto">{s.is_check ? "Approve" : "Done"}, pass to {next.name} →</button>
+              <Go className="btn mt-4 w-full sm:w-auto">{s.is_check ? "Approve" : "Done"}, pass to {next.name} →</Go>
             </form>
           )}
           {next && !canAct && (
@@ -162,7 +163,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
                     </div>
                   </div>
                 </details>
-                <button className="btn-warn w-full sm:w-auto">Send back</button>
+                <Go className="btn-warn w-full sm:w-auto">Send back</Go>
               </form>
             </details>
           )}
@@ -202,7 +203,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
               <label htmlFor="edit_minutes">Minutes you spent editing (optional)</label>
               <input id="edit_minutes" name="edit_minutes" type="number" min={1} defaultValue={v.edit_minutes ?? ""} disabled={!canAct} />
             </div>
-            {canEdit("thumbnail_url") && <button className="btn-plain w-full">Save</button>}
+            {canEdit("thumbnail_url") && <Go className="btn-plain w-full">Save</Go>}
           </form>
 
           {pm && (
@@ -219,14 +220,14 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
           <input id="source" name="source" type="url" placeholder="https://" aria-describedby="source-does" defaultValue={v.source_url ?? ""} />
           <p id="source-does" className="mt-1 text-xs text-slate-500">Only for a Short cut from one of our long videos: paste that video&apos;s link. Leave empty otherwise.</p>
         </div>
-                <button className="btn-plain w-full">Save</button>
+                <Go className="btn-plain w-full">Save</Go>
               </form>
               <form action={deleteVideo} className="mt-4 border-t border-slate-100 pt-3">
                 <input type="hidden" name="id" value={v.id} />
                 <label className="flex items-start gap-2 font-normal">
                   <input type="checkbox" required className="mt-0.5" /> Delete this video and its whole history. This cannot be undone.
                 </label>
-                <button className="mt-2 w-full py-2 text-sm font-semibold text-red-700">Delete video</button>
+                <Go className="mt-2 w-full py-2 text-sm font-semibold text-red-700">Delete video</Go>
               </form>
             </details>
           )}

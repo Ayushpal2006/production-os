@@ -1,3 +1,4 @@
+import { Go } from "../../go";
 import { session, type Member } from "@/lib/supabase";
 import { createVideo } from "../../actions";
 import { Alert, People, Shell } from "../../ui";
@@ -34,7 +35,7 @@ export default async function NewVideo({ searchParams }: PageProps<"/videos/new"
           <input id="source" name="source" type="url" placeholder="https://" aria-describedby="source-does" />
           <p id="source-does" className="mt-1 text-xs text-slate-500">Only for a Short cut from one of our long videos: paste that video&apos;s link. Leave empty otherwise.</p>
         </div>
-        <button className="btn sm:col-span-2">Add video</button>
+        <Go className="btn sm:col-span-2">Add video</Go>
       </form>
     </Shell>
   );

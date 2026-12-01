@@ -1,3 +1,4 @@
+import { Go } from "../go";
 import { session, type Member, type Role } from "@/lib/supabase";
 import { addMember, approveRequest, declineRequest, removeMember, updateMember } from "../actions";
 import { Alert, RoleChip, Shell, roleName } from "../ui";
@@ -33,11 +34,11 @@ export default async function Team({ searchParams }: PageProps<"/team">) {
                   <input type="hidden" name="user" value={w.user_id} />
                   <div><label htmlFor={`n_${w.user_id}`}>{w.email}</label><input id={`n_${w.user_id}`} name="name" defaultValue={w.name} required /></div>
                   <div><label htmlFor={`r_${w.user_id}`}>Role</label><RoleSelect id={`r_${w.user_id}`} /></div>
-                  <button className="btn">Let them in</button>
+                  <Go className="btn">Let them in</Go>
                 </form>
                 <form action={declineRequest} className="mt-2">
                   <input type="hidden" name="user" value={w.user_id} />
-                  <button className="text-sm font-bold text-red-700 underline">Not on my team</button>
+                  <Go className="text-sm font-bold text-red-700 underline">Not on my team</Go>
                 </form>
               </li>
             ))}
@@ -51,7 +52,7 @@ export default async function Team({ searchParams }: PageProps<"/team">) {
           <div><label htmlFor="name">Name</label><input id="name" name="name" required /></div>
           <div><label htmlFor="email">Email they sign in with</label><input id="email" name="email" type="email" required /></div>
           <div><label htmlFor="role">Role</label><RoleSelect id="role" /></div>
-          <button className="btn">Add</button>
+          <Go className="btn">Add</Go>
         </form>
       )}
 
@@ -83,12 +84,12 @@ export default async function Team({ searchParams }: PageProps<"/team">) {
                   <input type="hidden" name="id" value={m.id} />
                   <div><label htmlFor={`n${m.id}`}>Name</label><input id={`n${m.id}`} name="name" defaultValue={m.name} required /></div>
                   <div><label htmlFor={`r${m.id}`}>Role</label><RoleSelect id={`r${m.id}`} value={m.role} /></div>
-                  <button className="btn-plain w-full">Save</button>
+                  <Go className="btn-plain w-full">Save</Go>
                 </form>
                 {m.id !== me.id && (
                   <form action={removeMember} className="mt-2">
                     <input type="hidden" name="id" value={m.id} />
-                    <button className="w-full py-2 text-sm font-semibold text-red-700">Remove from team</button>
+                    <Go className="w-full py-2 text-sm font-semibold text-red-700">Remove from team</Go>
                   </form>
                 )}
               </details>
