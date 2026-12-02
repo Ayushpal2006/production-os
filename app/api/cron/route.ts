@@ -2,11 +2,11 @@ import { createClient } from "@supabase/supabase-js";
 import type { NextRequest } from "next/server";
 import { push, sendMail, type Sub } from "@/lib/notify";
 import { dueDate, istDate, type Ev } from "@/lib/score";
-import { holderName, holds, onLeave, stepDue, today, type Member, type Stage, type Video } from "@/lib/supabase";
+import { holderName, holds, onLeave, stepDue, today, type Member, type Stage, type Task, type Video } from "@/lib/supabase";
 
 type Data = {
   channels: { id: string; org_id: string }[]; stages: (Stage & { channel_id: string })[]; members: Member[];
-  videos: Video[]; subs: Sub[]; events: Ev[]; rejections: { video_id: string; created_at: string }[];
+  videos: Video[]; subs: Sub[]; tasks?: (Task & { org_id: string })[]; events: Ev[]; rejections: { video_id: string; created_at: string }[];
 };
 
 /**
@@ -51,6 +51,10 @@ export async function GET(request: NextRequest) {
         if (v.designer_id) add(v.designer_id, `Thumbnail needed: "${v.title}" publishes tomorrow.`);
         else team.push(`Thumbnail: nobody is assigned for "${v.title}", which publishes tomorrow.`);
       }
+    }
+    // A task is in the morning message when it is urgent, or due today or earlier.
+    for (const t of (d.tasks ?? []).filter((t) => t.org_id === org && (t.urgent || (t.due && t.due <= now)))) {
+      add(t.member_id, `${t.urgent ? "Urgent task" : "Task"}: ${t.title}.${t.due ? ` ${t.due < now ? "It was due" : "Due"} ${t.due === now ? "today" : day(t.due)}.` : ""}`);
     }
     const pms = members.filter((m) => m.role === "pm");
     for (const m of pms) for (const line of team) if (!mine.get(m.id)?.includes(line)) add(m.id, line);

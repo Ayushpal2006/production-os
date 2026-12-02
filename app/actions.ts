@@ -243,3 +243,12 @@ export async function doneTask(f: FormData) {
   await run("/", "done_task", { p_task: str(f, "id") });
   redirect("/");
 }
+
+/** From the "Holder is on leave" list: hands the video's current step to another person in one click. */
+export async function giveTo(f: FormData) {
+  const field = str(f, "field");
+  if (!["writer_id", "presenter_id", "editor_id", "designer_id"].includes(field)) redirect("/");
+  await run("/", "update_video", { p_video: str(f, "id"), p: { [field]: str(f, "member") } });
+  await later(str(f, "id"), (await headers()).get("origin") ?? "");
+  redirect("/");
+}

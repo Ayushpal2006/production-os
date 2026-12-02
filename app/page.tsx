@@ -1,7 +1,7 @@
 import { Go } from "./go";
 import Link from "next/link";
-import { holderName, holds, onLeave, pipeline, session, today, type Task, admin } from "@/lib/supabase";
-import { addTask, doneTask, markRead } from "./actions";
+import { holderName, holds, onLeave, personField, pipeline, session, today, type Task, admin } from "@/lib/supabase";
+import { addTask, doneTask, giveTo, markRead } from "./actions";
 import { Tour } from "./tour";
 import { Alert, Shell, VideoCard, leaveNote, roleName, shortDate } from "./ui";
 
@@ -81,10 +81,27 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
         <section className="card mt-6 border-red-300 bg-red-50">
           <h2>Holder is on leave ({stuck.length})</h2>
           <p className="muted">These videos will wait until the leave ends. Open one and give it to someone else.</p>
-          <ul className="mt-2 space-y-1.5 text-sm">
+          <ul className="mt-3 space-y-3 text-sm">
             {stuck.map((v) => {
               const s = p.stageOf.get(v.stage_id)!;
-              return <li key={v.id}><Link className="font-semibold underline" href={`/videos/${v.id}`}>{v.urgent ? "URGENT: " : ""}{v.title}</Link> · {s.name}, with {holderName(v, s, p.members)}</li>;
+              const field = personField[s.owner_role];
+              return (
+                <li key={v.id} className="rounded-2xl bg-white p-3">
+                  <p><Link className="font-semibold underline" href={`/videos/${v.id}`}>{v.urgent ? "URGENT: " : ""}{v.title}</Link> · {s.name}, with {holderName(v, s, p.members)}</p>
+                  {/* A check step belongs to a role, not one person, so there is nobody to swap: another super admin approves it. */}
+                  {field && (
+                    <form action={giveTo} className="mt-2 flex gap-2">
+                      <input type="hidden" name="id" value={v.id} />
+                      <input type="hidden" name="field" value={field} />
+                      <select name="member" aria-label={`Give ${v.title} to`} required defaultValue="">
+                        <option value="" disabled>Give it to…</option>
+                        {p.members.filter((m) => !onLeave(m)).map((m) => <option key={m.id} value={m.id}>{m.name} ({roleName[m.role]})</option>)}
+                      </select>
+                      <Go className="btn-plain min-h-10 shrink-0 px-4 py-2 text-sm">Give</Go>
+                    </form>
+                  )}
+                </li>
+              );
             })}
           </ul>
         </section>

@@ -338,4 +338,8 @@ begin
   assert (select count(*) from join_requests) = 0;
 end $$;
 reset role;
+\i supabase/migrations/0015_cron_tasks.sql
+do $$ begin
+  assert jsonb_array_length(cron_data('k1')->'tasks') = (select count(*) from tasks where done_at is null) and (select count(*) from tasks where done_at is null) > 0;
+end $$;
 select 'ALL GATE TESTS PASSED' as result;
