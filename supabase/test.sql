@@ -256,4 +256,47 @@ reset role;
 
 \i supabase/migrations/0012_one_date.sql
 do $$ begin assert not exists (select 1 from stages where days_before <> 0); end $$;
+-- Leave, urgent videos and tasks.
+\i supabase/migrations/0013_leave_urgent_tasks.sql
+set role authenticated;
+do $$
+declare vid uuid; w uuid; pm uuid; t uuid; n int;
+begin
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000002', false); -- writer
+  w := (me()).id;
+  select id into pm from members where role = 'pm';
+  select id into vid from videos limit 1;
+  perform pg_temp.fails(format($q$select set_leave(%L, current_date, current_date + 2)$q$, pm), 'Only the PM');
+  perform pg_temp.fails(format($q$select set_leave(%L, current_date, null)$q$, w), 'both dates');
+  perform pg_temp.fails(format($q$select set_leave(%L, current_date + 2, current_date)$q$, w), 'cannot be before');
+  perform set_leave(w, current_date, current_date + 2);
+  assert (select leave_to from members where id = w) = current_date + 2;
+  perform pg_temp.fails(format('select set_urgent(%L, true)', vid), 'Only the PM or a co-founder');
+  perform pg_temp.fails(format($q$select add_task(%L, 'x', null, false)$q$, pm), 'Only the PM or a co-founder');
+  perform pg_temp.fails(format($q$select add_task(%L, ' ', null, false)$q$, w), 'what the task is');
+  perform add_task(w, 'Own note', null, false);
+
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false); -- pm
+  assert (select count(*) from notifications where body like '%is on leave from%') = 1, 'the PM hears about leave';
+  perform set_leave(w, null, null);
+  assert (select leave_from from members where id = w) is null;
+  perform set_urgent(vid, true);
+  assert (select urgent from videos where id = vid);
+  t := add_task(w, ' Book the studio ', current_date + 1, true);
+  assert (select count(*) from tasks) = 2, 'the PM sees every task';
+
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000003', false); -- editor: not theirs
+  assert (select count(*) from tasks) = 0, 'a task is private to its people';
+  perform pg_temp.fails(format('select done_task(%L)', t), 'Only the person');
+
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000002', false);
+  assert (select count(*) from notifications where body like 'URGENT task: Book the studio%') = 1;
+  perform done_task(t);
+  perform pg_temp.fails(format('select done_task(%L)', t), 'Task not found');
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false);
+  assert (select count(*) from notifications where body like '%closed the task: Book the studio') = 1;
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000004', false); -- outsider
+  perform pg_temp.fails(format($q$select add_task(%L, 'x', null, false)$q$, w), 'not a member');
+end $$;
+reset role;
 select 'ALL GATE TESTS PASSED' as result;
