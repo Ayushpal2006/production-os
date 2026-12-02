@@ -299,4 +299,43 @@ begin
   perform pg_temp.fails(format($q$select add_task(%L, 'x', null, false)$q$, w), 'not a member');
 end $$;
 reset role;
+-- Co-founders are super admins: every PM power, and nobody else gains anything.
+\i supabase/migrations/0014_cofounder_admin.sql
+insert into auth.users values ('00000000-0000-0000-0000-000000000010', 'lead@x.in'), ('00000000-0000-0000-0000-000000000011', 'late@x.in');
+set role authenticated;
+do $$
+declare ch uuid; vid uuid; w uuid; lead uuid;
+begin
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false); -- pm still can
+  perform add_member('lead@x.in', 'Founder', 'lead');
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000011', false);
+  perform join_or_create('', '', 'Late Joiner');
+
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000010', false); -- co-founder
+  perform join_or_create('', '', '');
+  lead := (me()).id;
+  assert (me()).role = 'lead';
+  select id into ch from channels limit 1;
+  select id into w from members where role = 'writer' limit 1;
+  vid := create_video(ch, 'long', 'Founder video', current_date + 5, w, null, null, null, false);
+  perform update_video(vid, '{"title": "Founder video 2", "script_url": "https://x.test/s"}');
+  perform move_date(vid, current_date + 6);
+  perform advance(vid, (select array_fill(true, array[cardinality(checklist)]) from stages s join videos v on v.stage_id = s.id where v.id = vid));
+  perform set_leave(w, current_date, current_date);
+  perform set_leave(w, null, null);
+  perform set_stage((select id from stages limit 1), '', 0);
+  assert (select count(*) from join_requests) = 1, 'a co-founder sees who is waiting';
+  perform approve_request('00000000-0000-0000-0000-000000000011', '', 'designer');
+  perform update_member(w, 'Writer again', 'writer');
+  perform pg_temp.fails(format($q$select update_member(%L, 'Me', 'editor')$q$, lead), 'own role');
+  perform delete_video(vid);
+
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000003', false); -- editor gains nothing
+  perform pg_temp.fails($q$select add_member('a@b.c', 'A', 'editor')$q$, 'Only the PM or a co-founder');
+  perform pg_temp.fails(format($q$select set_leave(%L, current_date, current_date)$q$, w), 'Only the PM or a co-founder');
+  perform pg_temp.fails(format($q$select update_member(%L, 'X', 'pm')$q$, (me()).id), 'Only the PM or a co-founder');
+  perform pg_temp.fails($q$select create_video((select id from channels limit 1), 'long', 'x', null, null, null, null, null, false)$q$, 'Only the PM or the writer');
+  assert (select count(*) from join_requests) = 0;
+end $$;
+reset role;
 select 'ALL GATE TESTS PASSED' as result;
