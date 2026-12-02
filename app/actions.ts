@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
-import { db } from "@/lib/supabase";
+import { db, onLeave, type Member } from "@/lib/supabase";
 import { removeEvent } from "@/lib/calendar";
-import { afterMove, push, sendMail } from "@/lib/notify";
+import { afterMove, push, sendMail, tell } from "@/lib/notify";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const idOrNull = (f: FormData, k: string) => str(f, k) || null;
@@ -89,6 +89,7 @@ export async function createVideo(f: FormData) {
     p_designer: idOrNull(f, "designer_id"), p_heavy: f.get("heavy") === "on",
   });
   if (str(f, "source")) await run(`/videos/${id}`, "set_source", { p_video: id, p_url: str(f, "source") });
+  if (f.get("urgent") === "on") await run(`/videos/${id}`, "set_urgent", { p_video: id, p_on: true });
   await later(String(id), (await headers()).get("origin") ?? "");
   redirect(`/videos/${id}`);
 }
@@ -205,4 +206,40 @@ export async function deleteVideo(f: FormData) {
 /** Marks the signed-in person's own role guide as finished, so the project manager can see it on the Team page. */
 export async function guideDone() {
   await (await db()).rpc("guide_done");
+}
+
+/** Leave dates for one person. Two empty dates cancel the leave. */
+export async function setLeave(f: FormData) {
+  const back = str(f, "back") === "/me" ? "/me" : "/team";
+  await run(back, "set_leave", { p_member: str(f, "id"), p_from: idOrNull(f, "from"), p_to: idOrNull(f, "to") });
+  redirect(back);
+}
+
+export async function setUrgent(f: FormData) {
+  const back = `/videos/${str(f, "id")}`;
+  const on = str(f, "on") === "on";
+  await run(back, "set_urgent", { p_video: str(f, "id"), p_on: on });
+  // Marking a video urgent alerts whoever holds it, the same way a hand-over does.
+  if (on) await later(str(f, "id"), (await headers()).get("origin") ?? "");
+  redirect(back);
+}
+
+export async function addTask(f: FormData) {
+  const urgent = f.get("urgent") === "on";
+  const [member, title] = [str(f, "member"), str(f, "title")];
+  await run("/", "add_task", { p_member: member, p_title: title, p_due: idOrNull(f, "due"), p_urgent: urgent });
+  const sb = await db();
+  const origin = (await headers()).get("origin") ?? "";
+  after(async () => {
+    const [{ data }, { data: me }] = await Promise.all([sb.from("members").select("*").eq("id", member), sb.rpc("me")]);
+    // No alert for a note to yourself, or for a person on leave: it waits on their My work page.
+    const to = ((data ?? []) as Member[]).filter((m) => m.id !== (me as Member | null)?.id && !onLeave(m));
+    await tell(sb, to, { title: urgent ? "URGENT task" : "New task", body: title, url: origin }, urgent, "Open TSB Studio");
+  });
+  redirect("/");
+}
+
+export async function doneTask(f: FormData) {
+  await run("/", "done_task", { p_task: str(f, "id") });
+  redirect("/");
 }

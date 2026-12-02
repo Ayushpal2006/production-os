@@ -2,7 +2,7 @@
 
 Internal tool that runs a YouTube production team: every video moves through fixed stages, each stage has an owner and a checklist, and a checker can send work back to the stage where the mistake was made. Built first for The Skilled Brains; the database already separates organisations and channels.
 
-Status: version 1.0, ready for the team (2026-12-01). Live at https://production-os-blush.vercel.app. Database rules are tested (`supabase/test.sql`, migrations 0001 to 0012). On 2026-12-01 one long video was taken through every step on the live site. Not yet checked: install and notifications on a real phone, the automatic morning run, the Monday summary.
+Status: version 1.0, ready for the team (2026-12-01). Live at https://production-os-blush.vercel.app. Database rules are tested (`supabase/test.sql`, migrations 0001 to 0013). On 2026-12-01 one long video was taken through every step on the live site. Not yet checked: install and notifications on a real phone, the automatic morning run, the Monday summary.
 
 ## What it does
 
@@ -28,6 +28,9 @@ Added after version 0.1:
 | Welcome tour | Points at the real controls one at a time and blurs the rest |
 | Repurpose | A Short can link the long video it is cut from |
 | Settings (`/settings`) | Calendar and phone notification switches, install as an app |
+| Leave | A person (My role) or the project manager (Team) sets leave dates. During leave: no invite, notification or email; an "On leave" tag in pickers and on cards; My work lists videos stuck with someone on leave |
+| Urgent | The project manager or a co-founder marks a video urgent: red tag, first in every list, alert and email marked URGENT |
+| Tasks | Work that is not a video: a title, a person, an optional due date and an urgent tick. The project manager and co-founders give them to anyone; anyone can add one for themselves. Shown under "Do these now" |
 
 Not built yet: YouTube and Instagram numbers, editing the step list and checklists from the screen, a channel switcher, a tour inside the video page.
 
@@ -43,7 +46,7 @@ All writes go through database functions in `supabase/migrations/0001_init.sql`.
 ## Set up
 
 1. Create a project at supabase.com (free plan).
-2. In the Supabase SQL editor, run `supabase/migrations/0001_init.sql`, then `0002_manage.sql`, `0003_simple_flow.sql`, `0004_senior_editor.sql`, `0005_live_link.sql`, `0006_join_requests.sql`, `0007_step_due.sql`, `0008_calendar.sql`, `0009_scale.sql`, `0010_guide_source.sql` , `0011_video_code.sql` and `0012_one_date.sql`, in that order.
+2. In the Supabase SQL editor, run `supabase/migrations/0001_init.sql`, then `0002_manage.sql`, `0003_simple_flow.sql`, `0004_senior_editor.sql`, `0005_live_link.sql`, `0006_join_requests.sql`, `0007_step_due.sql`, `0008_calendar.sql`, `0009_scale.sql`, `0010_guide_source.sql` , `0011_video_code.sql`, `0012_one_date.sql` and `0013_leave_urgent_tasks.sql`, in that order.
 3. Authentication → Providers: enable Google (needs a Google Cloud OAuth client; add the Supabase callback URL it shows you). Email sign-in links work without this.
 4. Authentication → URL configuration: add your site URL and `<site>/auth/callback`.
 5. Copy `.env.example` to `.env.local` and fill in the project URL and anon key.

@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { NextRequest } from "next/server";
 import { push, sendMail, type Sub } from "@/lib/notify";
 import { dueDate, istDate, type Ev } from "@/lib/score";
-import { holderName, holds, stepDue, today, type Member, type Stage, type Video } from "@/lib/supabase";
+import { holderName, holds, onLeave, stepDue, today, type Member, type Stage, type Video } from "@/lib/supabase";
 
 type Data = {
   channels: { id: string; org_id: string }[]; stages: (Stage & { channel_id: string })[]; members: Member[];
@@ -72,7 +72,7 @@ export async function GET(request: NextRequest) {
 
     for (const m of members) {
       const lines = mine.get(m.id);
-      if (!lines) continue;
+      if (!lines || onLeave(m)) continue; // no morning message during leave
       sent.people++;
       const title = lines.length === 1 ? lines[0] : `${lines.length} things need you today`;
       if (await sendMail(m.email, lines.length === 1 ? "1 thing needs you today" : title, lines, origin)) sent.mails++;

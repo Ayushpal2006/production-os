@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { dueDate } from "./score";
 
 export type Role = "pm" | "writer" | "presenter" | "editor" | "senior_editor" | "designer" | "lead";
-export type Member = { id: string; org_id: string; name: string; email: string; role: Role; guide_done_at?: string | null };
+export type Member = { id: string; org_id: string; name: string; email: string; role: Role; guide_done_at?: string | null; leave_from?: string | null; leave_to?: string | null };
 export type Stage = {
   id: string; kind: "long" | "short"; pos: number; name: string; owner_role: Role;
   is_check: boolean; checklist: string[]; requires: string | null; days_before: number; sop_url: string | null;
@@ -13,8 +13,9 @@ export type Video = {
   id: string; channel_id: string; kind: "long" | "short"; code: string; title: string; stage_id: string;
   stage_entered_at: string; writer_id: string | null; presenter_id: string | null; editor_id: string | null;
   designer_id: string | null; heavy: boolean; planned_publish: string | null; date_moves: number;
-  script_url: string | null; footage_url: string | null; review_url: string | null; live_url: string | null; thumbnail_url: string | null; source_url: string | null; edit_minutes: number | null;
+  script_url: string | null; footage_url: string | null; review_url: string | null; live_url: string | null; thumbnail_url: string | null; source_url: string | null; edit_minutes: number | null; urgent?: boolean;
 };
+export type Task = { id: string; member_id: string; created_by: string | null; title: string; due: string | null; urgent: boolean };
 
 export async function db() {
   const store = await cookies();
@@ -51,14 +52,18 @@ export function holds(me: Member, v: Video, s: Stage) {
 
 export function holderName(v: Video, s: Stage, members: Member[]) {
   const f = personField[s.owner_role];
-  if (!f) return members.filter((m) => m.role === s.owner_role).map((m) => m.name).join(", ") || s.owner_role;
-  return members.find((m) => m.id === v[f])?.name ?? `no ${s.owner_role} assigned`;
+  const nm = (m: Member) => m.name + (onLeave(m) ? " (on leave)" : "");
+  if (!f) return members.filter((m) => m.role === s.owner_role).map(nm).join(", ") || s.owner_role;
+  const m = members.find((x) => x.id === v[f]);
+  return m ? nm(m) : `no ${s.owner_role} assigned`;
 }
 
 /** The date this step must be finished. Null when no publish date is planned. */
 export const stepDue = (v: Video, s: Stage) => dueDate(v.planned_publish, s.days_before);
 
 export const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+/** Is this person on leave today? Leave ends by itself after its last day. */
+export const onLeave = (m: Member) => !!m.leave_from && !!m.leave_to && m.leave_from <= today() && today() <= m.leave_to;
 export const when = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 export const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOString();
@@ -67,7 +72,7 @@ export const daysAgo = (n: number) => new Date(Date.now() - n * 864e5).toISOStri
 export async function pipeline(sb: Awaited<ReturnType<typeof db>>) {
   const [st, vi, mb, rj] = await Promise.all([
     sb.from("stages").select("*").order("pos"),
-    sb.from("videos").select("*").order("planned_publish", { nullsFirst: false }),
+    sb.from("videos").select("*").order("urgent", { ascending: false }).order("planned_publish", { nullsFirst: false }),
     sb.from("members").select("*").order("name"),
     sb.from("rejections").select("id, video_id, deadline").is("fixed_at", null),
   ]);

@@ -1,7 +1,7 @@
 import webpush from "web-push";
 import { googleHeaders, syncCalendar } from "./calendar";
 import { VAPID_PUBLIC_KEY } from "./push-key";
-import { holds, type Member, type Stage, type Video, type db } from "./supabase";
+import { holds, onLeave, type Member, type Stage, type Video, type db } from "./supabase";
 
 export type Sub = { endpoint: string; member_id: string; p256dh: string; auth: string };
 export type Msg = { title: string; body: string; url: string };
@@ -73,13 +73,13 @@ export async function sendMail(to: string, title: string, lines: string[], url: 
 }
 
 /** Notification on the phone, and an email when `mail` is set, for people on the signed-in person's team. */
-export async function tell(sb: Awaited<ReturnType<typeof db>>, people: Member[], msg: Msg, mail: boolean) {
+export async function tell(sb: Awaited<ReturnType<typeof db>>, people: Member[], msg: Msg, mail: boolean, button = "Open the video") {
   if (!people.length) return;
   const { data } = await sb.from("push_subs").select("*").in("member_id", people.map((m) => m.id));
   const dead = await push((data ?? []) as Sub[], msg);
   await Promise.all([
     ...dead.map((endpoint) => sb.rpc("drop_push", { p_endpoint: endpoint })),
-    ...(mail ? people.map((m) => sendMail(m.email, msg.title, [msg.body], msg.url, "Open the video")) : []),
+    ...(mail ? people.map((m) => sendMail(m.email, msg.title, [msg.body], msg.url, button)) : []),
   ]);
 }
 
@@ -100,12 +100,21 @@ export async function afterMove(sb: Awaited<ReturnType<typeof db>>, videoId: str
     const stages = (st ?? []) as Stage[];
     const s = stages.find((x) => x.id === v.stage_id)!;
     const last = s.pos === stages[stages.length - 1].pos;
-    const holders = last ? [] : ((mb ?? []) as Member[]).filter((m) => holds(m, v, s));
+    const all = last ? [] : ((mb ?? []) as Member[]).filter((m) => holds(m, v, s));
+    // A person on leave gets no invite, notification or email. The notice inside the tool waits for them.
+    const holders = all.filter((m) => !onLeave(m));
     await syncCalendar(sb, v, s, holders, origin, note, day);
     // Nobody needs an alert about their own click.
-    const others = holders.filter((m) => m.id !== (me as Member | null)?.id);
-    await tell(sb, others, {
-      title: note ? `Sent back: ${v.title}` : `Your turn: ${s.name}`, body: note ? `What to fix: ${note.replace(/^Sent back: /, "")}` : v.title, url: `${origin}/videos/${v.id}`,
-    }, !!note);
+    const mine = (m: Member) => m.id === (me as Member | null)?.id;
+    const urgent = v.urgent ? "URGENT. " : "";
+    await tell(sb, holders.filter((m) => !mine(m)), {
+      title: urgent + (note ? `Sent back: ${v.title}` : `Your turn: ${s.name}`), body: note ? `What to fix: ${note.replace(/^Sent back: /, "")}` : v.title, url: `${origin}/videos/${v.id}`,
+    }, !!note || !!v.urgent);
+    // Nobody at work holds it: the project managers hear, so the video does not wait for the leave to end.
+    if (all.length && !holders.length) {
+      await tell(sb, ((mb ?? []) as Member[]).filter((m) => m.role === "pm" && !mine(m) && !onLeave(m)), {
+        title: `${urgent}On leave: ${all.map((m) => m.name).join(", ")}`, body: `"${v.title}" is at ${s.name}. Give it to someone else.`, url: `${origin}/videos/${v.id}`,
+      }, !!v.urgent);
+    }
   } catch (e) { console.error("alerts failed:", e); /* the notice inside the tool is still there */ }
 }

@@ -1,7 +1,7 @@
 import { WINDOW_DAYS, loadScores, numbers } from "@/lib/people";
 import { guideFor } from "@/lib/guide";
 import { session, type Role } from "@/lib/supabase";
-import { RoleChip, Shell } from "../ui";
+import { Alert, LeaveForm, RoleChip, Shell, leaveNote } from "../ui";
 
 /** What each role answers for: its targets (KPIs). Kept to lines a person can remember. */
 const owns: Record<Role, string[]> = {
@@ -14,14 +14,16 @@ const owns: Record<Role, string[]> = {
   lead: ["Clear priorities for the channel", "Fast answers when the team is blocked", "The same rules for everyone, co-founders included"],
 };
 
-export default async function MyRole() {
+export default async function MyRole({ searchParams }: PageProps<"/me">) {
+  const { error } = await searchParams;
   const { sb, me } = await session();
   const { by, stages } = await loadScores(sb);
   const mySteps = stages.filter((s) => s.owner_role === me.role || (me.role === "senior_editor" && s.owner_role === "editor"));
   return (
     <Shell me={me}>
       <h1>My role</h1>
-      <p className="mt-2"><RoleChip role={me.role} /></p>
+      <p className="mt-2 flex flex-wrap items-center gap-2"><RoleChip role={me.role} />{leaveNote(me) && <span className="chip bg-amber-100 text-amber-900">{leaveNote(me)}</span>}</p>
+      <Alert error={typeof error === "string" ? error : undefined} />
 
       <section className="card mt-6">
         <h2>Your targets</h2>
@@ -51,6 +53,12 @@ export default async function MyRole() {
           </ul>
         </section>
       )}
+
+      <section className="card mt-6">
+        <h2>Going on leave?</h2>
+        <p className="muted mb-3">Put your dates here so the project manager can give your videos to someone else.</p>
+        <LeaveForm m={me} back="/me" />
+      </section>
     </Shell>
   );
 }

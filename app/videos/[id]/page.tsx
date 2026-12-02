@@ -4,7 +4,7 @@ import { guideFor } from "@/lib/guide";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { holderName, holds, session, stepDue, today, when, type Member, type Stage, type Video } from "@/lib/supabase";
-import { advance, deleteVideo, reject, savePlan, saveWork } from "../../actions";
+import { advance, deleteVideo, reject, savePlan, saveWork, setUrgent } from "../../actions";
 import { Alert, People, Shell, classes, roleName, shortDate } from "../../ui";
 
 const links = [["script_url", "Script"], ["footage_url", "Raw footage"], ["review_url", "Edit for review"], ["live_url", "YouTube link (unlisted or scheduled until approved)"], ["thumbnail_url", "Thumbnail"]] as const;
@@ -42,7 +42,8 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
   const due = next ? stepDue(v, s) : null;
   const late = !!due && due < today();
   // The thumbnail link is the one field the designer may fill, at any step.
-  const canEdit = (k: string) => canAct || (k === "thumbnail_url" && v.designer_id === me.id);
+  // Matches update_video() in the database: a field the person may not change stays locked, so it is not sent and the save goes through.
+  const canEdit = (k: string) => (k === "thumbnail_url" ? pm || v.designer_id === me.id : canAct);
   const openFixes = (rj.data ?? []).filter((r) => !r.fixed_at);
 
   return (
@@ -51,6 +52,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
       <h1 className="mt-2">{v.title}</h1>
       <p className="mt-2 flex flex-wrap items-center gap-1.5">
         <span className="chip bg-slate-100 font-mono text-slate-600">{v.code}</span>
+        {v.urgent && <span className="chip bg-red-600 text-white">Urgent</span>}
         <span className="chip bg-slate-100 text-slate-700">{v.kind === "long" ? "Long video" : "Short"}</span>
         {v.heavy && <span className="chip bg-violet-100 text-violet-800">Heavy edit</span>}
         {v.source_url && <a href={v.source_url} target="_blank" rel="noreferrer" className="chip bg-sky-100 text-sky-900 underline">Repurpose: open the long video</a>}
@@ -58,6 +60,14 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
         {v.date_moves > 0 && <span className="chip bg-amber-100 text-amber-900">Date moved {v.date_moves}×</span>}
         {late && <span className="chip bg-red-100 text-red-800">Late</span>}
       </p>
+
+      {next && (pm || me.role === "lead") && (
+        <form action={setUrgent} className="mt-3">
+          <input type="hidden" name="id" value={v.id} />
+          <input type="hidden" name="on" value={v.urgent ? "off" : "on"} />
+          <Go className="btn-plain min-h-10 px-4 py-2 text-sm">{v.urgent ? "Remove urgent" : "Mark urgent"}</Go>
+        </form>
+      )}
 
       <ol aria-label="Progress" className="mt-5 flex gap-1">
         {stages.map((x) => (
@@ -195,7 +205,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
               <label htmlFor="edit_minutes">Minutes you spent editing (optional)</label>
               <input id="edit_minutes" name="edit_minutes" type="number" min={1} defaultValue={v.edit_minutes ?? ""} disabled={!canAct} />
             </div>
-            {canEdit("thumbnail_url") && <Go className="btn-plain w-full">Save</Go>}
+            {(canAct || canEdit("thumbnail_url")) && <Go className="btn-plain w-full">Save</Go>}
           </form>
 
           {pm && (

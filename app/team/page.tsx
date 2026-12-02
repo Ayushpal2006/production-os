@@ -1,7 +1,7 @@
 import { Go } from "../go";
 import { session, type Member, type Role } from "@/lib/supabase";
 import { addMember, approveRequest, declineRequest, removeMember, updateMember } from "../actions";
-import { Alert, RoleChip, Shell, roleName } from "../ui";
+import { Alert, LeaveForm, RoleChip, Shell, leaveNote, roleName } from "../ui";
 import { guideFor } from "@/lib/guide";
 
 const roles = Object.keys(roleName) as Role[];
@@ -70,6 +70,7 @@ export default async function Team({ searchParams }: PageProps<"/team">) {
             </div>
             <p className="mt-3 flex flex-wrap items-center gap-2">
               <RoleChip role={m.role} />
+              {leaveNote(m) && <span className="chip bg-amber-100 text-amber-900">{leaveNote(m)}</span>}
               {(me.role === "pm" || me.role === "lead") && guideFor(m.role) && (
                 <span className={`chip ${m.guide_done_at ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>{m.guide_done_at ? "Guide done" : "Guide not done"}</span>
               )}
@@ -77,16 +78,19 @@ export default async function Team({ searchParams }: PageProps<"/team">) {
                 {m.user_id ? "Signed in" : "Has not signed in yet"}
               </span>
             </p>
-            {pm && (
+            {(pm || m.id === me.id) && (
               <details className="mt-3 border-t border-slate-100 pt-3">
-                <summary className="cursor-pointer text-sm font-semibold text-indigo-700">Change</summary>
-                <form action={updateMember} className="mt-3 space-y-3">
-                  <input type="hidden" name="id" value={m.id} />
-                  <div><label htmlFor={`n${m.id}`}>Name</label><input id={`n${m.id}`} name="name" defaultValue={m.name} required /></div>
-                  <div><label htmlFor={`r${m.id}`}>Role</label><RoleSelect id={`r${m.id}`} value={m.role} /></div>
-                  <Go className="btn-plain w-full">Save</Go>
-                </form>
-                {m.id !== me.id && (
+                <summary className="cursor-pointer text-sm font-semibold text-indigo-700">{pm ? "Change, or set leave" : "Set my leave"}</summary>
+                <div className="mt-3"><LeaveForm m={m} back="/team" /></div>
+                {pm && (
+                  <form action={updateMember} className="mt-4 space-y-3 border-t border-slate-100 pt-3">
+                    <input type="hidden" name="id" value={m.id} />
+                    <div><label htmlFor={`n${m.id}`}>Name</label><input id={`n${m.id}`} name="name" defaultValue={m.name} required /></div>
+                    <div><label htmlFor={`r${m.id}`}>Role</label><RoleSelect id={`r${m.id}`} value={m.role} /></div>
+                    <Go className="btn-plain w-full">Save</Go>
+                  </form>
+                )}
+                {pm && m.id !== me.id && (
                   <form action={removeMember} className="mt-2">
                     <input type="hidden" name="id" value={m.id} />
                     <Go className="w-full py-2 text-sm font-semibold text-red-700">Remove from team</Go>

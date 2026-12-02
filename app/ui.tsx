@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { signOut } from "./actions";
+import { setLeave, signOut } from "./actions";
+import { Go } from "./go";
 import { Nav } from "./nav";
-import type { Member, Role, Stage, Video } from "@/lib/supabase";
+import { onLeave, today, type Member, type Role, type Stage, type Video } from "@/lib/supabase";
 
 export const roleName: Record<Role, string> = {
   pm: "Project manager", writer: "Writer", presenter: "Presenter", editor: "Editor", senior_editor: "Senior editor", designer: "Designer", lead: "Co-founder",
@@ -50,6 +51,7 @@ export function VideoCard({ v, stage, holder, late, sentBack, due }: { v: Video;
       <p className="muted mt-1">{stage ? `${stage.name} · ` : ""}{holder}</p>
       <p className="mt-2 flex flex-wrap items-center gap-1.5">
         <span className="chip bg-slate-100 font-mono text-slate-600">{v.code}</span>
+        {v.urgent && <span className="chip bg-red-600 text-white">Urgent</span>}
         {due && <span className="chip bg-slate-100 text-slate-700">Due {shortDate(due)}</span>}
         {late && <span className="chip bg-red-100 text-red-800">Late</span>}
         {sentBack && <span className="chip bg-orange-100 text-orange-900">Sent back</span>}
@@ -72,6 +74,26 @@ export const why = (c: string) => classes.find(([k]) => k === c)?.[1] ?? c;
 export const shortDate = (iso: string) =>
   new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
 
+/** "On leave till 5 Dec" today, "Leave from 3 Dec" when it is still ahead, nothing otherwise. */
+export const leaveNote = (m: Member) =>
+  onLeave(m) ? `On leave till ${shortDate(m.leave_to!)}` : m.leave_from && m.leave_to && m.leave_from > today() ? `Leave from ${shortDate(m.leave_from)} to ${shortDate(m.leave_to)}` : null;
+
+/** Leave dates for one person; `back` is the page the form sits on. */
+export function LeaveForm({ m, back }: { m: Member; back: "/me" | "/team" }) {
+  return (
+    <form action={setLeave} className="space-y-3">
+      <input type="hidden" name="id" value={m.id} />
+      <input type="hidden" name="back" value={back} />
+      <div className="grid grid-cols-2 gap-3">
+        <div><label htmlFor={`lf${m.id}`}>Leave from</label><input id={`lf${m.id}`} name="from" type="date" defaultValue={m.leave_from ?? ""} /></div>
+        <div><label htmlFor={`lt${m.id}`}>Last day</label><input id={`lt${m.id}`} name="to" type="date" defaultValue={m.leave_to ?? ""} /></div>
+      </div>
+      <p className="muted">During leave no alerts are sent. Empty both dates to cancel.</p>
+      <Go className="btn-plain w-full">Save leave</Go>
+    </form>
+  );
+}
+
 /** One person can do several jobs (a co-founder who presents, a senior editor who shoots), so every slot lists everyone. */
 const does = { writer: "Writes the script.", presenter: "The person on camera who shoots it. A Short has no shoot step.", editor: "Edits the video.", designer: "Makes the thumbnail. Optional." } as const;
 
@@ -87,7 +109,7 @@ export function People({ members, v }: { members: Member[]; v?: Record<string, u
           <select id={role} name={`${role}_id`} defaultValue={String(v?.[`${role}_id`] ?? "")} aria-describedby={`${role}-does`}>
             <option value="">Not assigned</option>
             {[...members].sort((a, b) => Number(fits(b, role)) - Number(fits(a, role))).map((m) => (
-              <option key={m.id} value={m.id}>{m.name} ({roleName[m.role]})</option>
+              <option key={m.id} value={m.id}>{m.name} ({roleName[m.role]}){leaveNote(m) ? `, ${leaveNote(m)!.toLowerCase()}` : ""}</option>
             ))}
           </select>
           <p id={`${role}-does`} className="mt-1 text-xs text-slate-500">{does[role]}</p>
