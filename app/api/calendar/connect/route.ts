@@ -1,10 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { db } from "@/lib/supabase";
+import { admin, db } from "@/lib/supabase";
 
 /** Project manager only: sends them to Google to let the studio create calendar events from one Google account. */
 export async function GET(request: NextRequest) {
   const me = (await (await db()).rpc("me")).data;
-  if (me?.role !== "pm" || !process.env.GOOGLE_CLIENT_ID) return NextResponse.redirect(new URL("/settings", request.url));
+  if (!admin(me) || !process.env.GOOGLE_CLIENT_ID) return NextResponse.redirect(new URL("/settings", request.url));
   const state = crypto.randomUUID();
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.search = new URLSearchParams({

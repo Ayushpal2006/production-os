@@ -1,5 +1,5 @@
 import { Go } from "../go";
-import { session, today } from "@/lib/supabase";
+import { session, today, admin } from "@/lib/supabase";
 import { addIdea, deleteIdea, planIdea } from "../actions";
 import { Alert, Shell } from "../ui";
 
@@ -13,7 +13,7 @@ export default async function Ideas({ searchParams }: PageProps<"/ideas">) {
     sb.from("channels").select("id, name").order("name"),
   ]);
   const list = (ideas ?? []) as Idea[];
-  const canPlan = me.role === "pm" || me.role === "writer";
+  const canPlan = admin(me) || me.role === "writer";
   return (
     <Shell me={me}>
       <h1>Idea bank</h1>

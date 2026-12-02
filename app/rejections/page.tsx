@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { daysAgo, session, today, type Member, type Stage } from "@/lib/supabase";
+import { daysAgo, session, today, type Member, type Stage, admin } from "@/lib/supabase";
 import { Shell, shortDate, why } from "../ui";
 
 export default async function Rejections() {
@@ -27,7 +27,7 @@ export default async function Rejections() {
     <Shell me={me}>
       <h1>Sent back</h1>
       <p className="muted mt-1">
-        {me.role === "pm" || me.role === "lead" ? "Every piece of work that was sent back for a fix, newest first." : "Work of yours that was sent back, and work you sent back."}
+        {admin(me) ? "Every piece of work that was sent back for a fix, newest first." : "Work of yours that was sent back, and work you sent back."}
       </p>
       {repeats.map(([key, n]) => {
         const [pid, cls] = key.split("|");

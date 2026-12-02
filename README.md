@@ -2,7 +2,7 @@
 
 Internal tool that runs a YouTube production team: every video moves through fixed stages, each stage has an owner and a checklist, and a checker can send work back to the stage where the mistake was made. Built first for The Skilled Brains; the database already separates organisations and channels.
 
-Status: version 1.0, ready for the team (2026-12-01). Live at https://production-os-blush.vercel.app. Database rules are tested (`supabase/test.sql`, migrations 0001 to 0013). On 2026-12-01 one long video was taken through every step on the live site. Not yet checked: install and notifications on a real phone, the automatic morning run, the Monday summary.
+Status: version 1.0, ready for the team (2026-12-01). Live at https://production-os-blush.vercel.app. Database rules are tested (`supabase/test.sql`, migrations 0001 to 0014). On 2026-12-01 one long video was taken through every step on the live site. Not yet checked: install and notifications on a real phone, the automatic morning run, the Monday summary.
 
 ## What it does
 
@@ -36,6 +36,8 @@ Not built yet: YouTube and Instagram numbers, editing the step list and checklis
 
 ## How the rules are enforced
 
+Since migration 0014 a co-founder (`lead`) has every power of the project manager: wherever a rule below says PM, read "PM or co-founder". Alerts still go to project managers only.
+
 All writes go through database functions in `supabase/migrations/0001_init.sql`. The browser has read-only access, limited to its own organisation.
 
 - `advance`: only the stage owner or the PM; every checklist line ticked; the stage's required field filled (script link, footage link, edit minutes, review link, publish date).
@@ -46,7 +48,7 @@ All writes go through database functions in `supabase/migrations/0001_init.sql`.
 ## Set up
 
 1. Create a project at supabase.com (free plan).
-2. In the Supabase SQL editor, run `supabase/migrations/0001_init.sql`, then `0002_manage.sql`, `0003_simple_flow.sql`, `0004_senior_editor.sql`, `0005_live_link.sql`, `0006_join_requests.sql`, `0007_step_due.sql`, `0008_calendar.sql`, `0009_scale.sql`, `0010_guide_source.sql` , `0011_video_code.sql`, `0012_one_date.sql` and `0013_leave_urgent_tasks.sql`, in that order.
+2. In the Supabase SQL editor, run `supabase/migrations/0001_init.sql`, then `0002_manage.sql`, `0003_simple_flow.sql`, `0004_senior_editor.sql`, `0005_live_link.sql`, `0006_join_requests.sql`, `0007_step_due.sql`, `0008_calendar.sql`, `0009_scale.sql`, `0010_guide_source.sql` , `0011_video_code.sql`, `0012_one_date.sql`, `0013_leave_urgent_tasks.sql` and `0014_cofounder_admin.sql`, in that order.
 3. Authentication → Providers: enable Google (needs a Google Cloud OAuth client; add the Supabase callback URL it shows you). Email sign-in links work without this.
 4. Authentication → URL configuration: add your site URL and `<site>/auth/callback`.
 5. Copy `.env.example` to `.env.local` and fill in the project URL and anon key.

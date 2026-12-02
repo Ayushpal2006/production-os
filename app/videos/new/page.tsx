@@ -1,5 +1,5 @@
 import { Go } from "../../go";
-import { session, type Member } from "@/lib/supabase";
+import { session, type Member, admin } from "@/lib/supabase";
 import { createVideo } from "../../actions";
 import { Alert, People, Shell } from "../../ui";
 
@@ -29,7 +29,7 @@ export default async function NewVideo({ searchParams }: PageProps<"/videos/new"
         </div>
         <div><label htmlFor="planned">Planned publish date</label><input id="planned" name="planned" type="date" /></div>
         <label className="flex items-center gap-2 self-end pb-2"><input type="checkbox" name="heavy" /> Big video that needs extra edit time</label>
-        {me.role === "pm" && <label className="flex items-center gap-2 self-end pb-2"><input type="checkbox" name="urgent" /> Urgent: goes first for everyone</label>}
+        {admin(me) && <label className="flex items-center gap-2 self-end pb-2"><input type="checkbox" name="urgent" /> Urgent: goes first for everyone</label>}
         <People members={(mb.data ?? []) as Member[]} />
         <div className="sm:col-span-2">
           <label htmlFor="source">Cut from a long video (repurpose)</label>

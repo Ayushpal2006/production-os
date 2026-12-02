@@ -1,7 +1,7 @@
 import { Go } from "../go";
 import Link from "next/link";
 import { pushReady } from "@/lib/notify";
-import { session, type Stage } from "@/lib/supabase";
+import { session, type Stage, admin } from "@/lib/supabase";
 import { calendarCanConnect, calendarReady } from "@/lib/calendar";
 import { setCalendarSync, setStage } from "../actions";
 import { PushSwitch } from "./push";
@@ -12,7 +12,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
   const { sb, me } = await session();
   const { data } = await sb.from("members").select("calendar_sync").eq("id", me.id).single();
   const on = data?.calendar_sync ?? true;
-  const { data: st } = me.role === "pm" ? await sb.from("stages").select("*").order("kind").order("pos") : { data: [] };
+  const { data: st } = admin(me) ? await sb.from("stages").select("*").order("kind").order("pos") : { data: [] };
   const stages = (st ?? []) as Stage[];
   return (
     <Shell me={me}>
@@ -37,7 +37,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
         {pushReady() ? <PushSwitch /> : <p className="mt-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">Notifications are not switched on for the studio yet.</p>}
       </section>
 
-      {me.role === "pm" && (
+      {admin(me) && (
         <section className="card mt-4 max-w-xl">
           <h2>Studio calendar connection</h2>
           {calendarReady() ? (
@@ -56,7 +56,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
         </section>
       )}
 
-      {me.role === "pm" && (
+      {admin(me) && (
         <section id="steps" className="card mt-4 max-w-xl">
           <h2>Steps: guides</h2>
           <p className="muted mt-2">For each step: a link to its “how to do this step” document. Every step is due on the video’s publish date.</p>

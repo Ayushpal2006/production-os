@@ -2,7 +2,7 @@ import Link from "next/link";
 import { setLeave, signOut } from "./actions";
 import { Go } from "./go";
 import { Nav } from "./nav";
-import { onLeave, today, type Member, type Role, type Stage, type Video } from "@/lib/supabase";
+import { admin, onLeave, today, type Member, type Role, type Stage, type Video } from "@/lib/supabase";
 
 export const roleName: Record<Role, string> = {
   pm: "Project manager", writer: "Writer", presenter: "Presenter", editor: "Editor", senior_editor: "Senior editor", designer: "Designer", lead: "Co-founder",
@@ -23,8 +23,8 @@ export function Shell({ me, children }: { me: Member; children: React.ReactNode 
         <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
           <Link href="/" className="flex items-center gap-2.5 font-display text-lg font-semibold"><img src="/icon.png" alt="" width={36} height={36} className="logo rounded-xl" /><span className="hidden md:inline">TSB Studio</span></Link>
           <nav aria-label="Main"><Nav /></nav>
-          {/* Matches create_video() in the database: only the project manager and writers start a video. */}
-          {me.role === "pm" || me.role === "writer" ? <Link href="/videos/new" data-tour="new" className="btn ml-auto min-h-10 px-4 py-2 text-sm">+ New video</Link> : <span className="ml-auto" />}
+          {/* Matches create_video() in the database: only the project manager, co-founders and writers start a video. */}
+          {admin(me) || me.role === "writer" ? <Link href="/videos/new" data-tour="new" className="btn ml-auto min-h-10 px-4 py-2 text-sm">+ New video</Link> : <span className="ml-auto" />}
           <Link href="/settings" data-tour="settings" aria-label="Settings" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-xl text-slate-600 hover:bg-slate-100">⚙</Link>
           <form action={signOut}>
             <button className="text-right text-xs text-slate-500 hover:text-slate-900">

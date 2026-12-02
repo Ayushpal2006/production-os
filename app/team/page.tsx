@@ -1,5 +1,5 @@
 import { Go } from "../go";
-import { session, type Member, type Role } from "@/lib/supabase";
+import { session, type Member, type Role, admin } from "@/lib/supabase";
 import { addMember, approveRequest, declineRequest, removeMember, updateMember } from "../actions";
 import { Alert, LeaveForm, RoleChip, Shell, leaveNote, roleName } from "../ui";
 import { guideFor } from "@/lib/guide";
@@ -14,7 +14,7 @@ export default async function Team({ searchParams }: PageProps<"/team">) {
   const { sb, me } = await session();
   const { data } = await sb.from("members").select("*").order("name");
   const members = (data ?? []) as (Member & { user_id: string | null })[];
-  const pm = me.role === "pm";
+  const pm = admin(me); // project manager or co-founder
   const { data: waiting } = pm ? await sb.from("join_requests").select("user_id, name, email").order("created_at") : { data: [] };
   return (
     <Shell me={me}>
@@ -71,7 +71,7 @@ export default async function Team({ searchParams }: PageProps<"/team">) {
             <p className="mt-3 flex flex-wrap items-center gap-2">
               <RoleChip role={m.role} />
               {leaveNote(m) && <span className="chip bg-amber-100 text-amber-900">{leaveNote(m)}</span>}
-              {(me.role === "pm" || me.role === "lead") && guideFor(m.role) && (
+              {pm && guideFor(m.role) && (
                 <span className={`chip ${m.guide_done_at ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>{m.guide_done_at ? "Guide done" : "Guide not done"}</span>
               )}
               <span className={`chip ${m.user_id ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}>

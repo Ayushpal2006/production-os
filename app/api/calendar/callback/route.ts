@@ -1,12 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { db } from "@/lib/supabase";
+import { admin, db } from "@/lib/supabase";
 
 /** Shows the project manager the calendar key once, to paste into the host's settings. It is never stored by the tool. */
 export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams;
   const me = (await (await db()).rpc("me")).data;
   const fail = (why: string) => NextResponse.redirect(new URL(`/settings?error=${encodeURIComponent(why)}`, request.url));
-  if (me?.role !== "pm") return fail("Only the project manager can connect the calendar");
+  if (!admin(me)) return fail("Only the project manager or a co-founder can connect the calendar");
   if (!q.get("code") || q.get("state") !== request.cookies.get("cal_state")?.value) return fail("Google sign-in was cancelled. Try again.");
   const r = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",

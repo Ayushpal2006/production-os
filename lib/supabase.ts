@@ -40,6 +40,9 @@ export async function session() {
   return { sb, me };
 }
 
+/** Super admins: the project manager and the co-founders have the same powers (decision D-23). Mirrors is_admin() in the database. */
+export const admin = (m: Pick<Member, "role"> | null | undefined) => m?.role === "pm" || m?.role === "lead";
+
 const personField: Partial<Record<Role, keyof Video>> = {
   writer: "writer_id", presenter: "presenter_id", editor: "editor_id", designer: "designer_id",
 };

@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { guideFor } from "@/lib/guide";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { holderName, holds, session, stepDue, today, when, type Member, type Stage, type Video } from "@/lib/supabase";
+import { holderName, holds, session, stepDue, today, when, type Member, type Stage, type Video, admin } from "@/lib/supabase";
 import { advance, deleteVideo, reject, savePlan, saveWork, setUrgent } from "../../actions";
 import { Alert, People, Shell, classes, roleName, shortDate } from "../../ui";
 
@@ -35,7 +35,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
   const next = stages.find((x) => x.pos === s.pos + 1);
   const earlier = stages.filter((x) => x.pos < s.pos);
   const lastMaker = [...earlier].reverse().find((x) => !x.is_check);
-  const pm = me.role === "pm";
+  const pm = admin(me); // project manager or co-founder
   const canAct = pm || holds(me, v, s);
   const missing = s.requires && !v[s.requires as keyof Video] ? fieldName[s.requires] : null;
   const linkField = links.map(([k]) => k).find((k) => k === s.requires);
@@ -61,7 +61,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
         {late && <span className="chip bg-red-100 text-red-800">Late</span>}
       </p>
 
-      {next && (pm || me.role === "lead") && (
+      {next && pm && (
         <form action={setUrgent} className="mt-3">
           <input type="hidden" name="id" value={v.id} />
           <input type="hidden" name="on" value={v.urgent ? "off" : "on"} />

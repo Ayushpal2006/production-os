@@ -1,6 +1,6 @@
 import { Go } from "./go";
 import Link from "next/link";
-import { holderName, holds, onLeave, pipeline, session, today, type Task } from "@/lib/supabase";
+import { holderName, holds, onLeave, pipeline, session, today, type Task, admin } from "@/lib/supabase";
 import { addTask, doneTask, markRead } from "./actions";
 import { Tour } from "./tour";
 import { Alert, Shell, VideoCard, leaveNote, roleName, shortDate } from "./ui";
@@ -15,7 +15,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
   ]);
   const mine = p.videos.filter((v) => !p.live(v) && holds(me, v, p.stageOf.get(v.stage_id)!));
   const others = p.videos.filter((v) => !p.live(v) && !mine.includes(v));
-  const boss = me.role === "pm" || me.role === "lead";
+  const boss = admin(me);
   const tasks = (tk.data ?? []) as Task[];
   const myTasks = tasks.filter((t) => t.member_id === me.id);
   const teamTasks = tasks.filter((t) => t.member_id !== me.id);
@@ -36,7 +36,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
           <span className="muted">{who}</span>
         </p>
       </div>
-      {(me.role === "pm" || t.member_id === me.id || t.created_by === me.id) && (
+      {(boss || t.member_id === me.id || t.created_by === me.id) && (
         <form action={doneTask}><input type="hidden" name="id" value={t.id} /><Go className="btn-plain min-h-10 px-4 py-2 text-sm">Done</Go></form>
       )}
     </li>
@@ -156,7 +156,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
         </dl>
       </section>
 
-      {me.role === "pm" && p.members.length === 1 && (
+      {boss && p.members.length === 1 && (
         <p className="card mt-8 text-sm">
           You are the only person here. <Link href="/team" className="font-semibold text-indigo-700 underline">Add your team</Link> so videos can be assigned.
         </p>

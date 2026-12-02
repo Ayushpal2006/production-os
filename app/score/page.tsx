@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
 import { WINDOW_DAYS, loadScores } from "@/lib/people";
 import { avgDays, pct } from "@/lib/score";
-import { session } from "@/lib/supabase";
+import { admin, session } from "@/lib/supabase";
 import { RoleChip, Shell } from "../ui";
 
 export default async function Scorecard() {
   const { sb, me } = await session();
-  if (me.role !== "pm" && me.role !== "lead") redirect("/me");
+  if (!admin(me)) redirect("/me");
   const { by, members } = await loadScores(sb);
   return (
     <Shell me={me}>
