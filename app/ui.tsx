@@ -95,7 +95,7 @@ export function LeaveForm({ m, back }: { m: Member; back: "/me" | "/team" }) {
 }
 
 /** One person can do several jobs (a co-founder who presents, a senior editor who shoots), so every slot lists everyone. */
-const does = { writer: "Writes the script.", presenter: "The person on camera who shoots it. A Short has no shoot step.", editor: "Edits the video.", designer: "Makes the thumbnail. Optional." } as const;
+const does = { writer: "Writes the script.", presenter: "The person on camera who shoots it.", editor: "Edits the video.", designer: "Makes the thumbnail. Optional." } as const;
 
 export function People({ members, v }: { members: Member[]; v?: Record<string, unknown> }) {
   const fits = (m: Member, role: Role) => m.role === role || (role === "editor" && m.role === "senior_editor");

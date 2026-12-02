@@ -342,4 +342,17 @@ reset role;
 do $$ begin
   assert jsonb_array_length(cron_data('k1')->'tasks') = (select count(*) from tasks where done_at is null) and (select count(*) from tasks where done_at is null) > 0;
 end $$;
+delete from videos where kind = 'short';
+\i supabase/migrations/0016_shorts_same_steps.sql
+do $$
+declare ch uuid; vid uuid;
+begin
+  assert (select count(*) from stages where kind = 'short') = (select count(*) from stages where kind = 'long');
+  assert not exists (select pos, name, owner_role, is_check, requires, checklist from stages where kind = 'long'
+    except select pos, name, owner_role, is_check, requires, checklist from stages where kind = 'short'), 'a Short has the long steps';
+  insert into channels (org_id, name) select org_id, 'Second channel' from channels limit 1 returning id into ch;
+  perform seed_stages(ch);
+  assert (select count(*) from stages where channel_id = ch and kind = 'short') = 6
+    and (select count(*) from stages where channel_id = ch and kind = 'long') = 6, 'a new channel seeds six steps for each kind';
+end $$;
 select 'ALL GATE TESTS PASSED' as result;
