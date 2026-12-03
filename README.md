@@ -11,7 +11,7 @@ Status: version 1.0, ready for the team (2026-12-01). Live at https://production
 | My work (`/`) | Videos waiting on you, notices, four team-health numbers |
 | Board (`/board`) | Every video as a card in the column of its step, long videos and Shorts |
 | Video (`/videos/<id>`) | Stage, owner, links, human edit minutes, the stage checklist, "send back" form at check stages, rejection records, full history |
-| Calendar (`/calendar`) | Two tabs, YouTube and Instagram (a Short is also a Reel). Last 14 and next 28 days by planned publish date, overdue list, days with no long video marked. The YouTube tab also shows what is already live, read from the public channel feed (`lib/youtube.ts`) |
+| Calendar (`/calendar`) | One calendar for YouTube and Instagram: small cards marked "Long video · YT" or "Short · YT + IG" (a Short is also a Reel); a card opens the video page with people, links and history. Last 14 and next 28 days by planned publish date, overdue list, days with no long video marked. The YouTube tab also shows what is already live, read from the public channel feed (`lib/youtube.ts`) |
 | New video (`/videos/new`) | PM or writer adds a video and assigns people |
 | Sent back (`/rejections`) | Error log, repeat-error warnings (3 of the same kind by one person in 30 days), escaped-gate flag |
 | Team (`/team`) | PM adds people, changes name or role, removes people with no work on record |
