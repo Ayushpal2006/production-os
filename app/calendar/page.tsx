@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { pipeline, session, today, type Video } from "@/lib/supabase";
+import { posts } from "@/lib/instagram";
 import { uploads } from "@/lib/youtube";
 import { Shell } from "../ui";
 
@@ -9,7 +10,8 @@ export default async function Calendar() {
   const { sb, me } = await session();
   const p = await pipeline(sb);
   // Already live on YouTube. One we track with its live link is shown once, as our own card.
-  const live = (await uploads()).filter((u) => !p.videos.some((v) => v.live_url?.includes(u.id)));
+  const [yt, ig] = await Promise.all([uploads(), posts()]);
+  const live = [...yt.filter((u) => !p.videos.some((v) => v.live_url?.includes(u.id))), ...(ig ?? [])];
   const start = today();
   // Noon UTC keeps the date stable when it is formatted for India.
   const days = Array.from({ length: DAYS }, (_, i) => {
@@ -38,7 +40,8 @@ export default async function Calendar() {
         <h1>Calendar</h1>
         <Link href="/ideas" className="btn-plain min-h-10 px-4 py-2 text-sm">Idea bank: plan from ideas</Link>
       </div>
-      <p className="muted mt-1">The last two weeks and the next four, YouTube and Instagram together. Green is already live on YouTube (checked every hour); the rest is our plan by publish date. Tap a card to see who worked on it.</p>
+      <p className="muted mt-1">The last two weeks and the next four, YouTube and Instagram together. Green is already live on YouTube or Instagram (checked every hour); the rest is our plan by publish date. Tap a card to see who worked on it.</p>
+      {!ig && <p className="mt-2 text-sm font-semibold text-amber-700">Instagram is not answering: its key has expired. Ask the project manager to renew it.</p>}
       {!!lateOnes.length && (
         <section className="card mt-4 border-red-300 bg-red-50">
           <h2 className="text-red-800">Late ({lateOnes.length})</h2>
@@ -65,11 +68,11 @@ export default async function Calendar() {
                         <details className={`${card} bg-emerald-100 text-emerald-900`}>
                           <summary className="cursor-pointer list-none" title={u.title}>
                             <span className="block truncate font-semibold">{u.title}</span>
-                            <span className={tag}>{u.short ? "Short" : "Long video"} · YT · Live</span>
+                            <span className={tag}>{u.kind} · {u.on} · Live</span>
                           </summary>
                           <p className="mt-1">{u.title}</p>
                           <p className="mt-1">Not made through TSB Studio, so there is no record of who worked on it.</p>
-                          <a href={u.url} target="_blank" rel="noreferrer" className="mt-1 block font-semibold underline">Open on YouTube</a>
+                          <a href={u.url} target="_blank" rel="noreferrer" className="mt-1 block font-semibold underline">Open on {u.on === "YT" ? "YouTube" : "Instagram"}</a>
                         </details>
                       </li>
                     ))}
