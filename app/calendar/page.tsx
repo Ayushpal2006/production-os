@@ -22,17 +22,35 @@ export default async function Calendar() {
   });
   const part = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-IN", { ...o, timeZone: "UTC" });
   const lateOnes = p.videos.filter(p.late);
-  const card = "block rounded px-1.5 py-0.5 text-[11px] leading-tight";
-  const tag = "block truncate text-[10px] opacity-75";
+  const card = "block w-full cursor-pointer rounded-lg px-2 py-1 text-left text-xs leading-snug";
+  const badge = (on: string) => <span key={on} className={`shrink-0 rounded px-1 text-[10px] font-bold text-white ${on === "YT" ? "bg-red-600" : "bg-pink-600"}`}>{on}</span>;
 
-  // A Short is cross-posted as a Reel, so it is on both; a long video is YouTube only. The card opens the video page: people, links, full history.
-  const Item = ({ v }: { v: Video }) => (
-    <li>
-      <Link href={`/videos/${v.id}`} title={v.title} className={`${card} ${v.kind === "long" ? "bg-indigo-100 text-indigo-900" : "bg-sky-100 text-sky-900"}`}>
-        <span className="block truncate font-semibold">{v.title}</span>
-        <span className={tag}>{v.kind === "long" ? "Long video · YT" : "Short · YT + IG"} · {p.stageOf.get(v.stage_id)!.name}</span>
-      </Link>
+  // One card and its pop-up. The pop-up is the browser's own popover: it opens in the middle and closes on Esc or a tap outside, with no script.
+  const Card = ({ id, title, on, label, tone, day, note, children }: { id: string; title: string; on: string[]; label: string; tone: string; day: string | null; note?: string; children: React.ReactNode }) => (
+    <li className="min-w-0">
+      <button type="button" popoverTarget={id} title={title} className={`${card} ${tone}`}>
+        <span className="line-clamp-2 font-semibold [overflow-wrap:anywhere]">{title}</span>
+        <span className="mt-0.5 flex items-center gap-1 text-[10px] opacity-80">{on.map(badge)}<span className="truncate">{label}</span></span>
+      </button>
+      <div id={id} popover="auto" className="m-auto w-[min(92vw,28rem)] rounded-3xl border border-slate-200 bg-white p-6 text-left text-sm text-slate-900 shadow-2xl backdrop:bg-black/40">
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">{on.map(badge)}{label}</p>
+        <h2 className="mt-2 [overflow-wrap:anywhere]">{title}</h2>
+        {day && <p className="muted mt-1">{part(day, { weekday: "long", day: "numeric", month: "long" })}</p>}
+        {note && <p className="mt-3">{note}</p>}
+        <div className="mt-5 flex flex-wrap gap-2">
+          {children}
+          <button type="button" popoverTarget={id} popoverTargetAction="hide" className="btn-plain">Close</button>
+        </div>
+      </div>
     </li>
+  );
+
+  // A Short is cross-posted as a Reel, so it is on both; a long video is YouTube only. `at` keeps the pop-up id unique when a late video is also shown on its day.
+  const Item = ({ v, at }: { v: Video; at: string }) => (
+    <Card id={`${at}-${v.id}`} title={v.title} on={v.kind === "long" ? ["YT"] : ["YT", "IG"]} label={`${v.kind === "long" ? "Long video" : "Short"} · ${p.stageOf.get(v.stage_id)!.name}`}
+      tone={v.kind === "long" ? "bg-indigo-100 text-indigo-900" : "bg-sky-100 text-sky-900"} day={v.planned_publish} note="Planned publish date. The video page has the people, links and full history.">
+      <Link href={`/videos/${v.id}`} className="btn">Open video page</Link>
+    </Card>
   );
 
   return (
@@ -41,12 +59,12 @@ export default async function Calendar() {
         <h1>Calendar</h1>
         <Link href="/ideas" className="btn-plain min-h-10 px-4 py-2 text-sm">Idea bank: plan from ideas</Link>
       </div>
-      <p className="muted mt-1">The last two weeks and the next four, YouTube and Instagram together. Green is already live on YouTube or Instagram (checked every hour); the rest is our plan by publish date. Tap a card to see who worked on it.</p>
+      <p className="muted mt-1">The last two weeks and the next four, YouTube and Instagram together. Green is already live on YouTube or Instagram (checked every hour); the rest is our plan by publish date. Tap a card to open it.</p>
       {!ig && <p className="mt-2 text-sm font-semibold text-amber-700">Instagram is not answering: its key has expired. Ask the project manager to renew it.</p>}
       {!!lateOnes.length && (
         <section className="card mt-4 border-red-300 bg-red-50">
           <h2 className="text-red-800">Late ({lateOnes.length})</h2>
-          <ul className="mt-2 grid gap-2 sm:grid-cols-3">{lateOnes.map((v) => <Item key={v.id} v={v} />)}</ul>
+          <ul className="mt-2 grid gap-2 sm:grid-cols-3">{lateOnes.map((v) => <Item key={v.id} v={v} at="late" />)}</ul>
         </section>
       )}
       <ol className="mt-4 grid gap-2 sm:grid-cols-7">
@@ -56,26 +74,18 @@ export default async function Calendar() {
           // Only the coming week is flagged; four weeks of warnings is noise.
           const noLong = i >= BACK && i < BACK + 7 && !here.some((v) => v.kind === "long");
           return (
-            <li key={d} className={`card flex min-w-0 gap-3 p-2 sm:min-h-28 sm:flex-col sm:gap-1 ${d === start ? "border-indigo-500" : d < start ? "bg-slate-50" : ""}`}>
+            <li key={d} className={`card flex min-w-0 gap-3 rounded-2xl! p-2! sm:min-h-28 sm:flex-col sm:gap-1 ${d === start ? "border-indigo-500" : d < start ? "bg-slate-50" : ""}`}>
               <p className="w-24 shrink-0 text-xs font-semibold text-slate-500 sm:w-auto">
                 {part(d, { weekday: "short" })} <span className="text-sm text-slate-900">{part(d, { day: "numeric", month: "short" })}</span>
               </p>
               <div className="min-w-0 flex-1">
-                {!!here.length && <ul className="space-y-1">{here.map((v) => <Item key={v.id} v={v} />)}</ul>}
+                {!!here.length && <ul className="space-y-1">{here.map((v) => <Item key={v.id} v={v} at="day" />)}</ul>}
                 {!!up.length && (
                   <ul className="mt-1 space-y-1">
                     {up.map((u) => (
-                      <li key={u.id}>
-                        <details className={`${card} bg-emerald-100 text-emerald-900`}>
-                          <summary className="cursor-pointer list-none" title={u.title}>
-                            <span className="block truncate font-semibold">{u.title}</span>
-                            <span className={tag}>{u.kind} · {u.on} · Live</span>
-                          </summary>
-                          <p className="mt-1">{u.title}</p>
-                          <p className="mt-1">Not made through TSB Studio, so there is no record of who worked on it.</p>
-                          <a href={u.url} target="_blank" rel="noreferrer" className="mt-1 block font-semibold underline">Open on {u.on === "YT" ? "YouTube" : "Instagram"}</a>
-                        </details>
-                      </li>
+                      <Card key={u.id} id={`live-${u.id}`} title={u.title} on={[u.on]} label={`${u.kind} · Live`} tone="bg-emerald-100 text-emerald-900" day={u.day} note="Already live. Not made through TSB Studio, so there is no record of who worked on it.">
+                        <a href={u.url} target="_blank" rel="noreferrer" className="btn">Open on {u.on === "YT" ? "YouTube" : "Instagram"}</a>
+                      </Card>
                     ))}
                   </ul>
                 )}
