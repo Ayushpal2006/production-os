@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { pipeline, session, today, type Video } from "@/lib/supabase";
-import { posts } from "@/lib/instagram";
+import { posts, sameTitle } from "@/lib/instagram";
 import { uploads } from "@/lib/youtube";
 import { Shell } from "../ui";
 
@@ -11,7 +11,8 @@ export default async function Calendar() {
   const p = await pipeline(sb);
   // Already live on YouTube. One we track with its live link is shown once, as our own card.
   const [yt, ig] = await Promise.all([uploads(), posts()]);
-  const live = [...yt.filter((u) => !p.videos.some((v) => v.live_url?.includes(u.id))), ...(ig ?? [])];
+  // A live Instagram post with the title of a video we track is the same piece: our own card already says "YT + IG".
+  const live = [...yt.filter((u) => !p.videos.some((v) => v.live_url?.includes(u.id))), ...(ig ?? []).filter((u) => !p.videos.some((v) => sameTitle(v.title, u.title)))];
   const start = today();
   // Noon UTC keeps the date stable when it is formatted for India.
   const days = Array.from({ length: DAYS }, (_, i) => {
