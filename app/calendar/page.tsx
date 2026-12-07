@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { pipeline, session, today, type Video } from "@/lib/supabase";
 import { posts, sameTitle } from "@/lib/instagram";
+import { monthGrid, shiftMonth } from "@/lib/month";
 import { uploads } from "@/lib/youtube";
 import { Shell } from "../ui";
 
-const BACK = 14, DAYS = BACK + 28;
-
-export default async function Calendar() {
+export default async function Calendar({ searchParams }: { searchParams: Promise<{ m?: string }> }) {
   const { sb, me } = await session();
   const p = await pipeline(sb);
   // Already live on YouTube. One we track with its live link is shown once, as our own card.
@@ -14,12 +13,14 @@ export default async function Calendar() {
   // A live Instagram post with the title of a video we track is the same piece: our own card already says "YT + IG".
   const live = [...yt.filter((u) => !p.videos.some((v) => v.live_url?.includes(u.id))), ...(ig ?? []).filter((u) => !p.videos.some((v) => sameTitle(v.title, u.title)))];
   const start = today();
+  // One month at a time, as in Google Calendar: ?m=2026-12, this month when absent or unreadable.
+  const { m } = await searchParams;
+  const month = m && /^\d{4}-(0[1-9]|1[0-2])$/.test(m) ? m : start.slice(0, 7);
+  const days = monthGrid(month);
+  const soon = new Date(`${start}T12:00:00Z`);
+  soon.setUTCDate(soon.getUTCDate() + 7);
+  const weekAhead = soon.toISOString().slice(0, 10);
   // Noon UTC keeps the date stable when it is formatted for India.
-  const days = Array.from({ length: DAYS }, (_, i) => {
-    const d = new Date(`${start}T12:00:00Z`);
-    d.setUTCDate(d.getUTCDate() + i - BACK);
-    return d.toISOString().slice(0, 10);
-  });
   const part = (iso: string, o: Intl.DateTimeFormatOptions) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-IN", { ...o, timeZone: "UTC" });
   const lateOnes = p.videos.filter(p.late);
   const card = "block w-full cursor-pointer rounded-lg px-2 py-1 text-left text-xs leading-snug";
@@ -59,7 +60,7 @@ export default async function Calendar() {
         <h1>Calendar</h1>
         <Link href="/ideas" className="btn-plain min-h-10 px-4 py-2 text-sm">Idea bank: plan from ideas</Link>
       </div>
-      <p className="muted mt-1">The last two weeks and the next four, YouTube and Instagram together. Green is already live on YouTube or Instagram (checked every hour); the rest is our plan by publish date. Tap a card to open it.</p>
+      <p className="muted mt-1">One month at a time, YouTube and Instagram together. Green is already live on YouTube or Instagram (the newest posts only, checked every hour); the rest is our plan by publish date. Tap a card to open it.</p>
       {!ig && <p className="mt-2 text-sm font-semibold text-amber-700">Instagram is not answering: its key has expired. Ask the project manager to renew it.</p>}
       {!!lateOnes.length && (
         <section className="card mt-4 border-red-300 bg-red-50">
@@ -67,16 +68,28 @@ export default async function Calendar() {
           <ul className="mt-2 grid gap-2 sm:grid-cols-3">{lateOnes.map((v) => <Item key={v.id} v={v} at="late" />)}</ul>
         </section>
       )}
-      <ol className="mt-4 grid gap-2 sm:grid-cols-7">
-        {days.map((d, i) => {
+      <nav className="mt-4 flex flex-wrap items-center gap-2" aria-label="Month">
+        <Link href={`/calendar?m=${shiftMonth(month, -1)}`} className="btn-plain min-h-10 px-4 py-2 text-sm" aria-label="Previous month">‹</Link>
+        <Link href={`/calendar?m=${shiftMonth(month, 1)}`} className="btn-plain min-h-10 px-4 py-2 text-sm" aria-label="Next month">›</Link>
+        <h2 className="mx-2">{part(`${month}-01`, { month: "long", year: "numeric" })}</h2>
+        {month !== start.slice(0, 7) && <Link href="/calendar" className="btn-plain min-h-10 px-4 py-2 text-sm">Today</Link>}
+      </nav>
+      <div className="mt-3 hidden grid-cols-7 text-center text-xs font-semibold text-slate-500 sm:grid">
+        {days.slice(0, 7).map((d) => <span key={d}>{part(d, { weekday: "short" })}</span>)}
+      </div>
+      {/* A phone gets a list of this month's days; a wider screen gets the month grid with the neighbouring days greyed. */}
+      <ol className="mt-1 grid gap-2 sm:grid-cols-7 sm:gap-px sm:overflow-hidden sm:rounded-2xl sm:border sm:border-slate-200 sm:bg-slate-200">
+        {days.map((d) => {
           const here = p.videos.filter((v) => v.planned_publish === d);
           const up = live.filter((u) => u.day === d);
-          // Only the coming week is flagged; four weeks of warnings is noise.
-          const noLong = i >= BACK && i < BACK + 7 && !here.some((v) => v.kind === "long");
+          const out = !d.startsWith(month);
+          // Only the coming week is flagged; a month of warnings is noise.
+          const noLong = d >= start && d < weekAhead && !here.some((v) => v.kind === "long");
           return (
-            <li key={d} className={`card flex min-w-0 gap-3 rounded-2xl! p-2! sm:min-h-28 sm:flex-col sm:gap-1 ${d === start ? "border-indigo-500" : d < start ? "bg-slate-50" : ""}`}>
-              <p className="w-24 shrink-0 text-xs font-semibold text-slate-500 sm:w-auto">
-                {part(d, { weekday: "short" })} <span className="text-sm text-slate-900">{part(d, { day: "numeric", month: "short" })}</span>
+            <li key={d} className={`flex min-w-0 gap-3 p-2 max-sm:rounded-2xl max-sm:border max-sm:border-slate-200 sm:min-h-28 sm:flex-col sm:gap-1 ${out ? "bg-slate-50 max-sm:hidden" : "bg-white"}`}>
+              <p className="w-20 shrink-0 text-xs font-semibold text-slate-500 sm:w-auto">
+                <span className="sm:hidden">{part(d, { weekday: "short" })} </span>
+                <span className={`text-sm ${d === start ? "rounded-full bg-indigo-600 px-2 py-0.5 text-white" : out ? "" : "text-slate-900"}`}>{out || d.endsWith("-01") ? part(d, { day: "numeric", month: "short" }) : Number(d.slice(8))}</span>
               </p>
               <div className="min-w-0 flex-1">
                 {!!here.length && <ul className="space-y-1">{here.map((v) => <Item key={v.id} v={v} at="day" />)}</ul>}
