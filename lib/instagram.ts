@@ -7,11 +7,21 @@ import type { Upload } from "./youtube";
 
 const HANDLE = "theskilledbrains";
 
-/** One card. The title is the first line of the caption; `at` is seconds or a date string. */
+/** The card title from a caption. Our carousels open with the call to action ("Comment GIGS and we'll send…"), which reads alike on every card, so the keyword leads and the offer follows. */
+export function title(caption: string | undefined | null): string {
+  const lines = (caption ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const first = lines[0] ?? "";
+  const m = first.match(/^comment\s+["“']?([\w-]+)["”']?\s+and\s+we(?:['’]ll| will)\s+(?:dm|send)\s+(?:you\s+)?(.+)$/i);
+  const next = lines.slice(1).find((l) => !l.startsWith("#"));
+  const t = m ? `${m[1].toUpperCase()}: ${m[2]}` : /^(save|share|follow|like|tag)\b/i.test(first) && next ? next : first;
+  return t.slice(0, 90) || "(no caption)";
+}
+
+/** One card. `at` is seconds or a date string. */
 function upload(id: string, caption: string | undefined, url: string, at: string | number, kind: string): Upload {
   // Instagram writes the offset as +0000, which not every date reader accepts.
   const when = typeof at === "number" ? new Date(at * 1000) : new Date(at.replace(/([+-]\d\d)(\d\d)$/, "$1:$2"));
-  return { id, title: (caption ?? "").split("\n")[0].trim().slice(0, 90) || "(no caption)", url, day: when.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), kind, on: "IG" };
+  return { id, title: title(caption), url, day: when.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), kind, on: "IG" };
 }
 
 type Media = { id?: string; caption?: string; media_type?: string; media_product_type?: string; permalink?: string; timestamp?: string };
@@ -47,10 +57,12 @@ export function parseApify(items: Item[]): Upload[] {
   });
 }
 
-/** True when a live post and a planned video are the same piece, judged by title (letters and digits only). */
+/** True when two titles are the same piece: hashtags, case and punctuation are ignored. */
 export function sameTitle(a: string, b: string): boolean {
-  const n = (s: string) => s.slice(0, 90).toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  return !!n(a) && n(a) === n(b);
+  const n = (s: string) => s.replace(/#[\p{L}\p{N}_]+/gu, "").slice(0, 90).toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const [x, y] = [n(a), n(b)].sort((p, q) => p.length - q.length);
+  // Instagram cuts a long first line, so the shorter title may be the start of the longer one.
+  return !!x && (x === y || (x.length >= 20 && y.startsWith(x)));
 }
 
 const hourly = { next: { revalidate: 3600 } };
@@ -84,4 +96,17 @@ export async function posts(): Promise<Upload[] | null> {
     const open = await viaPublic().catch(() => []);
     return open.length || !apify ? open : await viaApify(apify);
   } catch { return []; }
+}
+
+/** This month's Apify spend against its cap, or null when Apify is not in use or does not answer. Instagram cards stop when the cap is reached. */
+export async function apifyCredit(): Promise<{ used: number; max: number; resets: string } | null> {
+  const key = process.env.APIFY_TOKEN;
+  if (!key || process.env.INSTAGRAM_TOKEN) return null;
+  try {
+    const r = await fetch("https://api.apify.com/v2/users/me/limits", { headers: { Authorization: `Bearer ${key}` }, ...hourly });
+    if (!r.ok) return null;
+    const d = (await r.json()).data;
+    const used = d?.current?.monthlyUsageUsd, max = d?.limits?.maxMonthlyUsageUsd, end = d?.monthlyUsageCycle?.endAt;
+    return typeof used === "number" && typeof max === "number" && max > 0 && typeof end === "string" ? { used, max, resets: end.slice(0, 10) } : null;
+  } catch { return null; }
 }

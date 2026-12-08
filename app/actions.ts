@@ -94,6 +94,22 @@ export async function createVideo(f: FormData) {
   redirect(`/videos/${id}`);
 }
 
+/** Calendar: a new video planned on the tapped day. Comes back to that month. */
+export async function planOnDay(f: FormData) {
+  const id = await run("/calendar", "create_video", {
+    p_channel: str(f, "channel"), p_kind: str(f, "kind"), p_title: str(f, "title"), p_planned: str(f, "planned"),
+    p_writer: null, p_presenter: null, p_editor: null, p_designer: null, p_heavy: false,
+  });
+  await later(String(id), (await headers()).get("origin") ?? "");
+  redirect(`/calendar?m=${str(f, "planned").slice(0, 7)}`);
+}
+
+/** Calendar: takes in an upload that is already live, straight onto the last step. Nobody is told: there is nothing left to do on it. */
+export async function trackLive(f: FormData) {
+  await run("/calendar", "track_live", { p_channel: str(f, "channel"), p_kind: str(f, "kind"), p_title: str(f, "title"), p_day: str(f, "day"), p_url: str(f, "url") });
+  redirect(`/calendar?m=${str(f, "day").slice(0, 7)}`);
+}
+
 export async function saveWork(f: FormData) {
   const back = `/videos/${str(f, "id")}`;
   const p: Record<string, unknown> = {};
