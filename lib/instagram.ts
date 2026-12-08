@@ -10,10 +10,11 @@ const HANDLE = "theskilledbrains";
 /** The card title from a caption. Our carousels open with the call to action ("Comment GIGS and we'll send…"), which reads alike on every card, so the keyword leads and the offer follows. */
 export function title(caption: string | undefined | null): string {
   const lines = (caption ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
-  const first = lines[0] ?? "";
-  const m = first.match(/^comment\s+["“']?([\w-]+)["”']?\s+and\s+we(?:['’]ll| will)\s+(?:dm|send)\s+(?:you\s+)?(.+)$/i);
   const next = lines.slice(1).find((l) => !l.startsWith("#"));
-  const t = m ? `${m[1].toUpperCase()}: ${m[2]}` : /^(save|share|follow|like|tag)\b/i.test(first) && next ? next : first;
+  // "Save this post…" says nothing about the piece, so the line after it is read instead.
+  const line = /^(save|share|follow|like|tag)\b/i.test(lines[0] ?? "") && next ? next : lines[0] ?? "";
+  const m = line.match(/^comment\s+["“']?([\w-]+)["”']?\s+and\s+we(?:['’]ll| will)\s+(?:dm|send)\s+(?:you\s+)?(.+)$/i);
+  const t = m ? `${m[1].toUpperCase()}: ${m[2]}` : line;
   return t.slice(0, 90) || "(no caption)";
 }
 
