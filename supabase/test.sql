@@ -355,4 +355,22 @@ begin
   assert (select count(*) from stages where channel_id = ch and kind = 'short') = 6
     and (select count(*) from stages where channel_id = ch and kind = 'long') = 6, 'a new channel seeds six steps for each kind';
 end $$;
+\i supabase/migrations/0017_track_live.sql
+set role authenticated;
+do $$
+declare ch uuid := (select id from channels order by name limit 1); vid uuid; n int := (select count(*) from videos);
+begin
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000002', false); -- the writer
+  perform pg_temp.fails(format($q$select track_live(%L, 'short', 'Live one', current_date, 'https://youtu.be/abc')$q$, ch), 'Only the PM or a co-founder');
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false); -- the PM
+  perform pg_temp.fails(format($q$select track_live(%L, 'short', 'Live one', current_date, 'youtu.be/abc')$q$, ch), 'must start with https://');
+  perform pg_temp.fails(format($q$select track_live(%L, 'short', ' ', current_date, 'https://youtu.be/abc')$q$, ch), 'A title is needed');
+  vid := track_live(ch, 'short', 'Live one', current_date, 'https://youtu.be/abc');
+  assert (select s.pos = (select max(pos) from stages where channel_id = ch and kind = 'short') and v.live_url = 'https://youtu.be/abc' and v.planned_publish = current_date
+          from videos v join stages s on s.id = v.stage_id where v.id = vid), 'a tracked live video sits on the last step';
+  assert (select count(*) from events where video_id = vid) = 1;
+  perform pg_temp.fails(format($q$select track_live(%L, 'short', 'Again', current_date, 'https://youtu.be/abc')$q$, ch), 'already in TSB Studio');
+  assert (select count(*) from videos) = n + 1;
+end $$;
+reset role;
 select 'ALL GATE TESTS PASSED' as result;
