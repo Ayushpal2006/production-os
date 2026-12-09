@@ -3,7 +3,8 @@ import Link from "next/link";
 import { holderName, holds, onLeave, personField, pipeline, session, today, type Task, admin } from "@/lib/supabase";
 import { addTask, doneTask, giveTo, markRead } from "./actions";
 import { Tour } from "./tour";
-import { Alert, Shell, VideoCard, leaveNote, roleName, shortDate } from "./ui";
+import { forToday } from "@/lib/score";
+import { Alert, Shell, Tell, VideoCard, leaveNote, roleName, shortDate } from "./ui";
 
 export default async function MyWork({ searchParams }: PageProps<"/">) {
   const { error, tour } = await searchParams;
@@ -20,7 +21,16 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
   const myTasks = tasks.filter((t) => t.member_id === me.id);
   const teamTasks = tasks.filter((t) => t.member_id !== me.id);
   const person = (id: string | null) => p.members.find((m) => m.id === id)?.name ?? "someone";
-  const todo = mine.length + myTasks.length;
+  // Today: urgent, sent back, no date, or due by today. The rest is folded under "Later" so the day starts with a short list.
+  const now = today();
+  const nowV = mine.filter((v) => p.sentBack.has(v.id) || forToday(p.due(v), v.urgent, now));
+  const nowT = myTasks.filter((t) => forToday(t.due, t.urgent, now));
+  const laterV = mine.filter((v) => !nowV.includes(v));
+  const laterT = myTasks.filter((t) => !nowT.includes(t));
+  const todo = nowV.length + nowT.length;
+  const later = laterV.length + laterT.length;
+  const mineRow = (t: Task) => <TaskRow key={t.id} t={t} who={t.created_by === me.id ? "Your own note" : `From ${person(t.created_by)}`} />;
+  const mineCard = (v: (typeof mine)[number]) => <VideoCard key={v.id} v={v} stage={p.stageOf.get(v.stage_id)!} holder="with you" late={p.late(v)} due={p.due(v)} sentBack={p.sentBack.has(v.id)} />;
   // Videos whose every holder is on leave today: they will not move until someone else gets them.
   const stuck = p.videos.filter((v) => {
     const h = p.members.filter((m) => holds(m, v, p.stageOf.get(v.stage_id)!));
@@ -53,7 +63,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
       <Tour role={me.role} force={tour === "1"} />
       <h1>Hello, {me.name.split(" ")[0]}</h1>
       <p className="muted mt-1">
-        {todo ? `${todo} thing${todo > 1 ? "s are" : " is"} waiting for you.` : "Nothing is waiting for you right now."}
+        {todo ? `${todo} thing${todo > 1 ? "s" : ""} for today.` : "Nothing is waiting for you today."}{later ? ` ${later} more for later.` : ""}
       </p>
       <Alert error={typeof error === "string" ? error : undefined} />
       <nav aria-label="More" className="mt-4 flex flex-wrap gap-2">
@@ -108,19 +118,21 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
       )}
 
       <section className="mt-6" data-tour="work">
-        <h2>Do these now</h2>
-        {!!myTasks.length && <ul className="mt-3 grid gap-3 sm:grid-cols-2">{myTasks.map((t) => <TaskRow key={t.id} t={t} who={t.created_by === me.id ? "Your own note" : `From ${person(t.created_by)}`} />)}</ul>}
-        {mine.length ? (
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {mine.map((v) => {
-              const s = p.stageOf.get(v.stage_id)!;
-              return <VideoCard key={v.id} v={v} stage={s} holder="with you" late={p.late(v)} due={p.live(v) ? null : p.due(v)} sentBack={p.sentBack.has(v.id)} />;
-            })}
-          </div>
-        ) : !myTasks.length && (
+        <h2>Today</h2>
+        {!!nowT.length && <ul className="mt-3 grid gap-3 sm:grid-cols-2">{nowT.map(mineRow)}</ul>}
+        {nowV.length ? (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{nowV.map(mineCard)}</div>
+        ) : !nowT.length && (
           <p className="card mt-3 text-sm text-slate-600">
-            All clear. See everything in progress on the <Link href="/board" className="font-semibold text-indigo-700 underline">board</Link>.
+            All done for today. See everything in progress on the <Link href="/board" className="font-semibold text-indigo-700 underline">board</Link>.
           </p>
+        )}
+        {!!later && (
+          <details className="card mt-3">
+            <summary className="cursor-pointer font-bold">Later ({later}): not due today</summary>
+            {!!laterT.length && <ul className="mt-3 grid gap-3 sm:grid-cols-2">{laterT.map(mineRow)}</ul>}
+            {!!laterV.length && <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{laterV.map(mineCard)}</div>}
+          </details>
         )}
         <details className="card mt-3">
           <summary className="cursor-pointer font-bold">{boss ? "Give a task (work that is not a video)" : "Add a task for yourself"}</summary>
@@ -136,6 +148,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
             ) : <input type="hidden" name="member" value={me.id} />}
             <div><label htmlFor="t_due">Due date (optional)</label><input id="t_due" name="due" type="date" min={today()} /></div>
             <label className="flex items-center gap-2"><input type="checkbox" name="urgent" /> Urgent</label>
+            {boss && <div className="sm:col-span-2"><Tell /></div>}
             <Go className="btn sm:col-span-2">Add task</Go>
           </form>
         </details>

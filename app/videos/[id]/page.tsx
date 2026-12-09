@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { holderName, holds, session, stepDue, today, when, type Member, type Stage, type Video, admin } from "@/lib/supabase";
 import { advance, deleteVideo, reject, savePlan, saveWork, setUrgent } from "../../actions";
-import { Alert, People, Shell, classes, roleName, shortDate } from "../../ui";
+import { Alert, People, Shell, Tell, classes, roleName, shortDate } from "../../ui";
 
 const links = [["script_url", "Script"], ["footage_url", "Raw footage"], ["review_url", "Edit for review"], ["live_url", "YouTube link (unlisted or scheduled until approved)"], ["thumbnail_url", "Thumbnail"]] as const;
 const fieldName: Record<string, string> = {
@@ -222,6 +222,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
           <input id="source" name="source" type="url" placeholder="https://" aria-describedby="source-does" defaultValue={v.source_url ?? ""} />
           <p id="source-does" className="mt-1 text-xs text-slate-500">Only for a Short cut from one of our long videos: paste that video&apos;s link. Leave empty otherwise.</p>
         </div>
+                <Tell who="whoever holds it" />
                 <Go className="btn-plain w-full">Save</Go>
               </form>
               <form action={deleteVideo} className="mt-4 border-t border-slate-100 pt-3">

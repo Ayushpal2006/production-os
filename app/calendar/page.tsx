@@ -5,7 +5,7 @@ import { monthGrid, shiftMonth } from "@/lib/month";
 import { uploads, type Upload } from "@/lib/youtube";
 import { planOnDay, trackLive } from "../actions";
 import { Go } from "../go";
-import { Alert, Shell } from "../ui";
+import { Alert, Shell, Tell } from "../ui";
 
 const SHOWS = [["", "All"], ["yt", "YouTube"], ["ig", "Instagram"], ["planned", "Planned"], ["live", "Live"]] as const;
 const MAX = 3; // cards a day shows before "+N more"
@@ -158,6 +158,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
                         {channelField(`nc-${d}`)}
                         <div><label htmlFor={`nt-${d}`}>Working title</label><input id={`nt-${d}`} name="title" required /></div>
                         <div><label htmlFor={`nk-${d}`}>Type</label><select id={`nk-${d}`} name="kind"><option value="long">Long video</option><option value="short">Short</option></select></div>
+                        {admin(me) && <Tell who="the team" phone={false} />}
                         <div className="mt-2 flex flex-wrap gap-2"><Go className="btn">Add to plan</Go>{close(`new-${d}`)}</div>
                       </form>
                     </div>

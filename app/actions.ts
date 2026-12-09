@@ -6,10 +6,12 @@ import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { db, onLeave, type Member } from "@/lib/supabase";
 import { removeEvent } from "@/lib/calendar";
-import { afterMove, push, sendMail, tell } from "@/lib/notify";
+import { afterMove, push, sendMail, tell, type How } from "@/lib/notify";
 
 const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 const idOrNull = (f: FormData, k: string) => str(f, k) || null;
+/** The ticks from <Tell /> in ui.tsx. Undefined when the form does not show them, so the usual alert goes out. */
+const how = (f: FormData): How | undefined => (f.has("tell") ? { phone: f.get("tell_phone") === "on", mail: f.get("tell_mail") === "on" } : undefined);
 
 /** Runs a database function, then returns to `back` with its error message, if any, in the URL. */
 async function run(back: string, fn: string, args: Record<string, unknown>) {
@@ -90,7 +92,7 @@ export async function createVideo(f: FormData) {
   });
   if (str(f, "source")) await run(`/videos/${id}`, "set_source", { p_video: id, p_url: str(f, "source") });
   if (f.get("urgent") === "on") await run(`/videos/${id}`, "set_urgent", { p_video: id, p_on: true });
-  await later(String(id), (await headers()).get("origin") ?? "");
+  await later(String(id), (await headers()).get("origin") ?? "", undefined, undefined, how(f));
   redirect(`/videos/${id}`);
 }
 
@@ -100,7 +102,18 @@ export async function planOnDay(f: FormData) {
     p_channel: str(f, "channel"), p_kind: str(f, "kind"), p_title: str(f, "title"), p_planned: str(f, "planned"),
     p_writer: null, p_presenter: null, p_editor: null, p_designer: null, p_heavy: false,
   });
-  await later(String(id), (await headers()).get("origin") ?? "");
+  const origin = (await headers()).get("origin") ?? "";
+  await later(String(id), origin);
+  // Nobody is on the video yet, so a tick here tells the whole team that the plan changed.
+  const h = how(f);
+  if (h?.phone || h?.mail) {
+    const sb = await db();
+    after(async () => {
+      const [{ data }, { data: me }] = await Promise.all([sb.from("members").select("*"), sb.rpc("me")]);
+      const to = ((data ?? []) as Member[]).filter((m) => m.id !== (me as Member | null)?.id && !onLeave(m));
+      await tell(sb, to, { title: "New on the calendar", body: `${str(f, "title")}, planned for ${str(f, "planned")}`, url: `${origin}/videos/${id}` }, h.mail, undefined, h.phone);
+    });
+  }
   redirect(`/calendar?m=${str(f, "planned").slice(0, 7)}`);
 }
 
@@ -130,7 +143,7 @@ export async function savePlan(f: FormData) {
   });
   if (f.has("source")) await run(back, "set_source", { p_video: str(f, "id"), p_url: str(f, "source") });
   if (str(f, "planned")) await run(back, "move_date", { p_video: str(f, "id"), p_date: str(f, "planned") });
-  await later(str(f, "id"), (await headers()).get("origin") ?? "");
+  await later(str(f, "id"), (await headers()).get("origin") ?? "", undefined, undefined, how(f));
   redirect(back);
 }
 
@@ -250,7 +263,8 @@ export async function addTask(f: FormData) {
     const [{ data }, { data: me }] = await Promise.all([sb.from("members").select("*").eq("id", member), sb.rpc("me")]);
     // No alert for a note to yourself, or for a person on leave: it waits on their My work page.
     const to = ((data ?? []) as Member[]).filter((m) => m.id !== (me as Member | null)?.id && !onLeave(m));
-    await tell(sb, to, { title: urgent ? "URGENT task" : "New task", body: title, url: origin }, urgent, "Open TSB Studio");
+    const h = how(f);
+    await tell(sb, to, { title: urgent ? "URGENT task" : "New task", body: title, url: origin }, urgent || !!h?.mail, "Open TSB Studio", h?.phone ?? true);
   });
   redirect("/");
 }

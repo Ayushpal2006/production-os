@@ -43,6 +43,18 @@ export function Alert({ error }: { error?: string }) {
   return <p role="alert" className="my-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-900">{error}</p>;
 }
 
+/** Super admins choose how people hear about what they just added: a phone notification, an email, both or neither. Read by how() in actions.ts. */
+export function Tell({ who = "them", phone = true }: { who?: string; phone?: boolean }) {
+  return (
+    <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+      <legend className="mb-1 text-sm font-bold text-slate-700">Tell {who} now</legend>
+      <input type="hidden" name="tell" value="1" />
+      <label className="mb-0 flex items-center gap-2 font-medium"><input type="checkbox" name="tell_phone" defaultChecked={phone} /> Phone notification</label>
+      <label className="mb-0 flex items-center gap-2 font-medium"><input type="checkbox" name="tell_mail" /> Email</label>
+    </fieldset>
+  );
+}
+
 /** One video as a card: used on My work and on the board. */
 export function VideoCard({ v, stage, holder, late, sentBack, due }: { v: Video; stage?: Stage; holder: string; late: boolean; sentBack: boolean; due?: string | null }) {
   return (

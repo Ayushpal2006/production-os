@@ -72,10 +72,13 @@ export async function sendMail(to: string, title: string, lines: string[], url: 
   } catch (e) { console.error("mail failed:", e); return false; }
 }
 
-/** Notification on the phone, and an email when `mail` is set, for people on the signed-in person's team. */
-export async function tell(sb: Awaited<ReturnType<typeof db>>, people: Member[], msg: Msg, mail: boolean, button = "Open the video") {
-  if (!people.length) return;
-  const { data } = await sb.from("push_subs").select("*").in("member_id", people.map((m) => m.id));
+/** What the sender ticked on the form: phone notification, email. Absent when the form has no ticks. */
+export type How = { phone: boolean; mail: boolean };
+
+/** Notification on the phone (unless `phone` is off), and an email when `mail` is set, for people on the signed-in person's team. */
+export async function tell(sb: Awaited<ReturnType<typeof db>>, people: Member[], msg: Msg, mail: boolean, button = "Open the video", phone = true) {
+  if (!people.length || (!phone && !mail)) return;
+  const { data } = phone ? await sb.from("push_subs").select("*").in("member_id", people.map((m) => m.id)) : { data: [] };
   const dead = await push((data ?? []) as Sub[], msg);
   await Promise.all([
     ...dead.map((endpoint) => sb.rpc("drop_push", { p_endpoint: endpoint })),
@@ -87,7 +90,7 @@ export async function tell(sb: Awaited<ReturnType<typeof db>>, people: Member[],
  * After a video is created, moved on, sent back or re-planned: calendar invite, phone notification and (when sent back) an email
  * for whoever now holds it. Never throws: an alert that fails must not undo the hand-over.
  */
-export async function afterMove(sb: Awaited<ReturnType<typeof db>>, videoId: string, origin: string, note?: string, day?: string | null) {
+export async function afterMove(sb: Awaited<ReturnType<typeof db>>, videoId: string, origin: string, note?: string, day?: string | null, how?: How) {
   try {
     const { data } = await sb.from("videos").select("*").eq("id", videoId).single();
     const v = data as Video | null;
@@ -109,7 +112,8 @@ export async function afterMove(sb: Awaited<ReturnType<typeof db>>, videoId: str
     const urgent = v.urgent ? "URGENT. " : "";
     await tell(sb, holders.filter((m) => !mine(m)), {
       title: urgent + (note ? `Sent back: ${v.title}` : `Your turn: ${s.name}`), body: note ? `What to fix: ${note.replace(/^Sent back: /, "")}` : v.title, url: `${origin}/videos/${v.id}`,
-    }, !!note || !!v.urgent);
+      // A sent-back or urgent video is always emailed; the sender's tick adds an email to an ordinary one.
+    }, !!note || !!v.urgent || !!how?.mail, undefined, how?.phone ?? true);
     // Nobody at work holds it: the project managers hear, so the video does not wait for the leave to end.
     if (all.length && !holders.length) {
       await tell(sb, ((mb ?? []) as Member[]).filter((m) => m.role === "pm" && !mine(m) && !onLeave(m)), {

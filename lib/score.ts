@@ -8,6 +8,9 @@ export function dueDate(planned: string | null, daysBefore: number) {
   return d.toISOString().slice(0, 10);
 }
 
+/** Is this work for today? Urgent, no date, or due today or earlier. Work due later waits under "Later". */
+export const forToday = (due: string | null | undefined, urgent: boolean | undefined, now: string) => !!urgent || !due || due <= now;
+
 export const istDate = (iso: string | number | Date) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
 export type Ev = { video_id: string; actor_id: string | null; kind: string; from_stage: string | null; to_stage: string | null; at: string };
