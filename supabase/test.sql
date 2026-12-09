@@ -373,4 +373,40 @@ begin
   assert (select count(*) from videos) = n + 1;
 end $$;
 reset role;
+\i supabase/migrations/0018_views.sql
+set role authenticated;
+do $$
+declare f uuid; d jsonb;
+begin
+  perform pg_temp.fails($q$select save_views('wrong', current_date, 100, '[]')$q$, 'Not allowed');
+  perform save_views('k1', current_date - 1, 1000, '[{"source":"YT","post_id":"a","title":"One","url":"https://youtu.be/a","day":"2026-12-01","kind":"Video","views":50}]');
+  -- The next morning: the total and the upload's views are replaced, a post with no count is left out.
+  perform save_views('k1', current_date, 1500, '[{"source":"YT","post_id":"a","title":"One","url":"https://youtu.be/a","day":"2026-12-01","kind":"Video","views":80},
+    {"source":"IG","post_id":"b","title":"Carousel","url":"https://instagram.com/p/b","day":"2026-12-02","kind":"Carousel","views":null}]');
+  perform save_views('k1', current_date, null, '[]'); -- YouTube did not answer: yesterday's reading stays
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000002', false); -- the writer
+  perform pg_temp.fails($q$select views_data()$q$, 'Only the PM or a co-founder');
+  perform pg_temp.fails($q$select set_ig_month('2026-12', 5)$q$, 'Only the PM or a co-founder');
+  perform pg_temp.fails($q$select add_view_folder('X')$q$, 'Only the PM or a co-founder');
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false); -- the PM
+  perform pg_temp.fails($q$select add_view_folder(' ')$q$, 'needs a name');
+  perform pg_temp.fails($q$select set_ig_month('December', 5)$q$, 'Pick a month');
+  f := add_view_folder('Series');
+  perform pg_temp.fails(format($q$select set_folder_item(%L, 'YT', 'nope', true)$q$, f), 'Upload not found');
+  perform set_folder_item(f, 'YT', 'a', true);
+  perform set_folder_item(f, 'YT', 'a', true); -- twice is harmless
+  perform set_ig_month('2026-12', 9000);
+  d := views_data();
+  assert jsonb_array_length(d->'totals') = 2 and (d->'totals'->1->>'yt_total')::int = 1500, 'one reading a day, the newest kept';
+  assert jsonb_array_length(d->'posts') = 1 and (d->'posts'->0->>'views')::int = 80, 'views are replaced, not added';
+  assert (d->'months'->0->>'views')::int = 9000;
+  assert jsonb_array_length(d->'folders'->0->'items') = 1;
+  perform set_folder_item(f, 'YT', 'a', false);
+  perform set_ig_month('2026-12', null);
+  d := views_data();
+  assert jsonb_array_length(d->'months') = 0 and jsonb_array_length(d->'folders'->0->'items') = 0;
+  perform delete_view_folder(f);
+  assert jsonb_array_length(views_data()->'folders') = 0;
+end $$;
+reset role;
 select 'ALL GATE TESTS PASSED' as result;
