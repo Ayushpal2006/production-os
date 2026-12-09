@@ -19,10 +19,10 @@ export function title(caption: string | undefined | null): string {
 }
 
 /** One card. `at` is seconds or a date string. */
-function upload(id: string, caption: string | undefined, url: string, at: string | number, kind: string): Upload {
+function upload(id: string, caption: string | undefined, url: string, at: string | number, kind: string, views?: number): Upload {
   // Instagram writes the offset as +0000, which not every date reader accepts.
   const when = typeof at === "number" ? new Date(at * 1000) : new Date(at.replace(/([+-]\d\d)(\d\d)$/, "$1:$2"));
-  return { id, title: title(caption), url, day: when.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), kind, on: "IG" };
+  return { id, title: title(caption), url, day: when.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), kind, on: "IG", ...(typeof views === "number" ? { views } : {}) };
 }
 
 type Media = { id?: string; caption?: string; media_type?: string; media_product_type?: string; permalink?: string; timestamp?: string };
@@ -36,25 +36,25 @@ export function parsePosts(json: { data?: Media[] }): Upload[] {
   });
 }
 
-type Node = { id?: string; shortcode?: string; taken_at_timestamp?: number; product_type?: string; __typename?: string; edge_media_to_caption?: { edges?: { node?: { text?: string } }[] } };
+type Node = { id?: string; shortcode?: string; taken_at_timestamp?: number; product_type?: string; __typename?: string; video_view_count?: number; edge_media_to_caption?: { edges?: { node?: { text?: string } }[] } };
 
 /** Reads Instagram's public profile answer. */
 export function parseProfile(json: { data?: { user?: { edge_owner_to_timeline_media?: { edges?: { node?: Node }[] } } } }): Upload[] {
   return (json.data?.user?.edge_owner_to_timeline_media?.edges ?? []).flatMap(({ node: n }) => {
     if (!n?.id || !n.shortcode || !n.taken_at_timestamp) return [];
     const kind = n.product_type === "clips" ? "Reel" : n.__typename === "GraphSidecar" ? "Carousel" : "Post";
-    return [upload(n.id, n.edge_media_to_caption?.edges?.[0]?.node?.text, `https://www.instagram.com/${kind === "Reel" ? "reel" : "p"}/${n.shortcode}/`, n.taken_at_timestamp, kind)];
+    return [upload(n.id, n.edge_media_to_caption?.edges?.[0]?.node?.text, `https://www.instagram.com/${kind === "Reel" ? "reel" : "p"}/${n.shortcode}/`, n.taken_at_timestamp, kind, n.video_view_count)];
   });
 }
 
-type Item = { id?: string; caption?: string; url?: string; timestamp?: string; type?: string; productType?: string };
+type Item = { id?: string; caption?: string; url?: string; timestamp?: string; type?: string; productType?: string; videoPlayCount?: number; videoViewCount?: number };
 
 /** Reads one Apify result list (apify/instagram-post-scraper). */
 export function parseApify(items: Item[]): Upload[] {
   return (Array.isArray(items) ? items : []).flatMap((m) => {
     if (!m.id || !m.url || !m.timestamp) return [];
     const kind = m.productType === "clips" || m.type === "Video" ? "Reel" : m.type === "Sidecar" ? "Carousel" : "Post";
-    return [upload(m.id, m.caption, m.url, m.timestamp, kind)];
+    return [upload(m.id, m.caption, m.url, m.timestamp, kind, m.videoPlayCount ?? m.videoViewCount)];
   });
 }
 
@@ -96,6 +96,15 @@ export async function posts(): Promise<Upload[] | null> {
     if (meta) return await viaToken(meta);
     const open = await viaPublic().catch(() => []);
     return open.length || !apify ? open : await viaApify(apify);
+  } catch { return []; }
+}
+
+/** Recent posts with their play counts, for the Views page. Apify first: its run holds more posts and the play count Instagram shows; the public profile has only the newest dozen. Carousels and photos carry no count. */
+export async function plays(): Promise<Upload[]> {
+  const apify = process.env.APIFY_TOKEN;
+  try {
+    const got = apify ? await viaApify(apify) : [];
+    return got.length ? got : await viaPublic();
   } catch { return []; }
 }
 

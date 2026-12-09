@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import type { NextRequest } from "next/server";
 import { push, sendMail, type Sub } from "@/lib/notify";
+import { saveViews } from "@/lib/collect";
 import { dueDate, forToday, istDate, type Ev } from "@/lib/score";
 import { holderName, holds, onLeave, stepDue, today, type Member, type Stage, type Task, type Video } from "@/lib/supabase";
 
@@ -123,5 +124,7 @@ export async function GET(request: NextRequest) {
       sent.pushes += subs.length;
     }
   }
-  return Response.json(sent);
+  // The morning run also takes the day's view reading for the Views page. A failure here never blocks the messages above.
+  const views = evening ? null : await saveViews(sb, key);
+  return Response.json({ ...sent, views });
 }

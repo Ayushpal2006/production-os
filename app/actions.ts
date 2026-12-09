@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
-import { db, onLeave, type Member } from "@/lib/supabase";
+import { admin, db, onLeave, type Member } from "@/lib/supabase";
+import { saveViews } from "@/lib/collect";
 import { removeEvent } from "@/lib/calendar";
 import { afterMove, push, sendMail, tell, type How } from "@/lib/notify";
 
@@ -291,4 +292,39 @@ export async function giveTo(f: FormData) {
   await run("/", "update_video", { p_video: str(f, "id"), p: { [field]: str(f, "member") } });
   await later(str(f, "id"), (await headers()).get("origin") ?? "");
   redirect("/");
+}
+
+/** The Views page keeps its month or date range in the address, so every form there says where to come back to. */
+const viewsBack = (f: FormData) => (str(f, "back").startsWith("/views") ? str(f, "back") : "/views");
+
+/** Views page: reads YouTube and Instagram now instead of waiting for the morning job. */
+export async function refreshViews(f: FormData) {
+  const sb = await db();
+  const { data: me } = await sb.rpc("me");
+  if (!admin(me as Member | null)) redirect("/me");
+  const got = await saveViews(sb, process.env.CRON_SECRET ?? "");
+  if (got.error) redirect(`/views?error=${encodeURIComponent(got.error === "Not allowed" ? "The server key (CRON_SECRET) is not set, so views cannot be saved." : got.error)}`);
+  (await cookies()).set("tsb_ok", `${Date.now()}|Views refreshed`, { maxAge: 10, path: "/" });
+  revalidatePath("/views");
+  redirect(viewsBack(f));
+}
+
+export async function setIgMonth(f: FormData) {
+  await run("/views", "set_ig_month", { p_month: str(f, "month"), p_views: str(f, "views") ? Number(str(f, "views")) : null });
+  redirect(viewsBack(f));
+}
+
+export async function addViewFolder(f: FormData) {
+  await run("/views", "add_view_folder", { p_name: str(f, "name") });
+  redirect(viewsBack(f));
+}
+
+export async function deleteViewFolder(f: FormData) {
+  await run("/views", "delete_view_folder", { p_folder: str(f, "folder") });
+  redirect(viewsBack(f));
+}
+
+export async function setFolderItem(f: FormData) {
+  await run("/views", "set_folder_item", { p_folder: str(f, "folder"), p_source: str(f, "source"), p_post: str(f, "post"), p_on: str(f, "on") === "1" });
+  redirect(viewsBack(f));
 }
