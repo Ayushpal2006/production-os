@@ -44,4 +44,39 @@ h2 { @apply font-display text-xl font-semibold; }
 @keyframes breathe { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.08) rotate(-4deg); } }
 .logo { animation: breathe 3.2s ease-in-out infinite; }
 .logo-busy { animation: breathe 0.9s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .logo, .logo-busy { animation: none; } }
+
+/* Apple-style feel (2026-12-09): frosted bars, soft depth, quick springy motion. Brand colours and fonts are unchanged. */
+.glass { background: rgb(250 246 236 / 0.72); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); }
+.card { box-shadow: 0 1px 2px rgb(20 40 28 / 0.04), 0 12px 32px -20px rgb(20 40 28 / 0.22); }
+.btn, .btn-plain, .btn-warn, a.card { transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.18s, border-color 0.18s, box-shadow 0.18s; }
+.btn:active, .btn-plain:active, .btn-warn:active, a.card:active { transform: scale(0.97); }
+a.card:hover { box-shadow: 0 2px 4px rgb(20 40 28 / 0.05), 0 18px 40px -20px rgb(20 40 28 / 0.32); }
+
+/* A page fades in. No movement on <main>: the tour's fixed frame sits inside it and a transform would shift it. */
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+main { animation: fade 0.3s ease-out; }
+details[open] > :not(summary) { animation: rise 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+/* Sheets (calendar cards, the bell) slide up and fade, and the page behind blurs. */
+[popover] { opacity: 0; transform: translateY(16px) scale(0.98); transition: opacity 0.2s, transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), overlay 0.25s allow-discrete, display 0.25s allow-discrete; }
+[popover]:popover-open { opacity: 1; transform: none; }
+@starting-style { [popover]:popover-open { opacity: 0; transform: translateY(16px) scale(0.98); } }
+[popover]::backdrop { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner { display: inline-block; width: 1em; height: 1em; margin-right: 0.5em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 999px; animation: spin 0.6s linear infinite; }
+
+@keyframes shimmer { to { background-position: -200% 0; } }
+.skel { border-radius: 1.5rem; background: linear-gradient(100deg, #f1ecdf 40%, #faf6ec 50%, #f1ecdf 60%) 0 0 / 200% 100%; animation: shimmer 1.2s linear infinite; }
+
+/* Banners drop from the top of the screen: green after a save, red when something failed. */
+@keyframes toast-in { from { opacity: 0; transform: translateY(-140%); } }
+.toast { position: fixed; z-index: 60; top: calc(env(safe-area-inset-top) + 0.75rem); left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 0.75rem; width: max-content; max-width: min(92vw, 30rem); padding: 0.75rem 1.1rem; border-radius: 1.25rem; color: #fff; font-size: 0.875rem; font-weight: 700; box-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.4); animation: toast-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+.toast-ok { background: #012816; }
+.toast-bad { background: #b91c1c; }
+
+@media (prefers-reduced-motion: reduce) {
+  .logo, .logo-busy, .skel, main, .toast, details[open] > :not(summary) { animation: none; }
+  [popover], .btn, .btn-plain, .btn-warn, a.card { transition: none; }
+}

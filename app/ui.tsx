@@ -1,8 +1,10 @@
 import Link from "next/link";
-import { setLeave, signOut } from "./actions";
+import { markRead, setLeave, signOut } from "./actions";
 import { Go } from "./go";
 import { Nav } from "./nav";
-import { admin, onLeave, today, type Member, type Role, type Stage, type Video } from "@/lib/supabase";
+import { admin, db, onLeave, today, type Member, type Role, type Stage, type Video } from "@/lib/supabase";
+
+export { Alert } from "./toast";
 
 export const roleName: Record<Role, string> = {
   pm: "Project manager", writer: "Writer", presenter: "Presenter", editor: "Editor", senior_editor: "Senior editor", designer: "Designer", lead: "Co-founder",
@@ -16,15 +18,41 @@ export function RoleChip({ role }: { role: Role }) {
   return <span className={`chip ${roleColour[role]}`}>{roleName[role]}</span>;
 }
 
+/** The bell in the top bar: unread notices in a sheet, so they are one tap away on every page. */
+async function Bell() {
+  const { data } = await (await db()).from("notifications").select("id, body, video_id").is("read_at", null).order("id", { ascending: false }).limit(10);
+  const n = data ?? [];
+  return (
+    <>
+      <button type="button" popoverTarget="bell" aria-label={`Notifications, ${n.length} new`} className="relative grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full text-slate-600 hover:bg-slate-100">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></svg>
+        {!!n.length && <span className="absolute top-0.5 right-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">{n.length > 9 ? "9+" : n.length}</span>}
+      </button>
+      <div id="bell" popover="auto" className="m-auto w-[min(92vw,26rem)] rounded-3xl border border-slate-200 bg-white p-6 text-left text-sm text-slate-900 shadow-2xl backdrop:bg-black/40">
+        <h2>Notifications</h2>
+        {n.length ? (
+          <>
+            <ul className="mt-3 space-y-2">
+              {n.map((x) => <li key={x.id} className="rounded-2xl bg-slate-50 px-3 py-2.5">{x.video_id ? <Link className="font-semibold underline" href={`/videos/${x.video_id}`}>{x.body}</Link> : x.body}</li>)}
+            </ul>
+            <form action={markRead} className="mt-4"><Go className="btn-plain w-full">Mark all read</Go></form>
+          </>
+        ) : <p className="muted mt-2">Nothing new.</p>}
+      </div>
+    </>
+  );
+}
+
 export function Shell({ me, children }: { me: Member; children: React.ReactNode }) {
   return (
     <>
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50">
+      <header className="glass sticky top-0 z-10 border-b border-slate-200">
         <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
           <Link href="/" className="flex items-center gap-2.5 font-display text-lg font-semibold"><img src="/icon.png" alt="" width={36} height={36} className="logo rounded-xl" /><span className="hidden md:inline">TSB Studio</span></Link>
           <nav aria-label="Main"><Nav /></nav>
           {/* Matches create_video() in the database: only the project manager, co-founders and writers start a video. */}
           {admin(me) || me.role === "writer" ? <Link href="/videos/new" data-tour="new" className="btn ml-auto min-h-10 px-4 py-2 text-sm">+ New video</Link> : <span className="ml-auto" />}
+          <Bell />
           <Link href="/settings" data-tour="settings" aria-label="Settings" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-xl text-slate-600 hover:bg-slate-100">⚙</Link>
           <form action={signOut}>
             <button className="text-right text-xs text-slate-500 hover:text-slate-900">
@@ -34,13 +62,10 @@ export function Shell({ me, children }: { me: Member; children: React.ReactNode 
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 pt-6 pb-28">{children}</main>
+      {/* Outside the header: a blurred bar would otherwise trap this fixed bar inside itself. */}
+      <Nav bar />
     </>
   );
-}
-
-export function Alert({ error }: { error?: string }) {
-  if (!error) return null;
-  return <p role="alert" className="my-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-900">{error}</p>;
 }
 
 /** Super admins choose how people hear about what they just added: a phone notification, an email, both or neither. Read by how() in actions.ts. */

@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { db, onLeave, type Member } from "@/lib/supabase";
@@ -13,11 +13,19 @@ const idOrNull = (f: FormData, k: string) => str(f, k) || null;
 /** The ticks from <Tell /> in ui.tsx. Undefined when the form does not show them, so the usual alert goes out. */
 const how = (f: FormData): How | undefined => (f.has("tell") ? { phone: f.get("tell_phone") === "on", mail: f.get("tell_mail") === "on" } : undefined);
 
-/** Runs a database function, then returns to `back` with its error message, if any, in the URL. */
+/** The green banner after each of these. Any other save says "Saved". */
+const said: Record<string, string> = {
+  create_video: "Video added", advance: "Passed on", reject: "Sent back", delete_video: "Video deleted", track_live: "Added to TSB Studio",
+  add_task: "Task added", done_task: "Task done", add_idea: "Idea added", plan_idea: "Added to the plan", set_leave: "Leave saved", mark_read: "All read",
+};
+
+/** Runs a database function, then returns to `back` with its error message, if any, in the URL. A save leaves a short-lived cookie that app/toast.tsx shows as a banner. */
 async function run(back: string, fn: string, args: Record<string, unknown>) {
   const sb = await db();
   const { data, error } = await sb.rpc(fn, args);
+  const store = await cookies();
   if (error) {
+    store.delete("tsb_ok");
     let msg = error.message;
     // P0001 is a rule we wrote in plain words. Anything else is a database fault: log it, show only a reference.
     if (error.code !== "P0001") {
@@ -27,6 +35,8 @@ async function run(back: string, fn: string, args: Record<string, unknown>) {
     }
     redirect(`${back}?error=${encodeURIComponent(msg)}`);
   }
+  // One action can run several functions: a named one keeps its banner, a plain "Saved" never replaces it.
+  if (said[fn] || !store.has("tsb_ok")) store.set("tsb_ok", `${Date.now()}|${said[fn] ?? "Saved"}`, { maxAge: 10, path: "/" });
   revalidatePath("/", "layout");
   return data;
 }
