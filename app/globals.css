@@ -25,20 +25,26 @@
   --font-num: var(--font-playfair), Georgia, serif;
 }
 
-body { background: #faf6ec; color: #14281c; font-family: var(--font-sans); font-weight: 500; }
-input, select, textarea { @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100; }
-input:disabled { @apply bg-slate-50 text-slate-500; }
-input[type="checkbox"] { @apply h-5 w-5 shrink-0 rounded p-0 accent-indigo-600 focus:ring-0; }
-label { @apply mb-1 block text-sm font-bold text-slate-700; }
-h1 { @apply font-display text-4xl font-semibold tracking-tight sm:text-5xl; }
-h2 { @apply font-display text-xl font-semibold; }
-.btn { @apply inline-flex min-h-12 items-center justify-center rounded-full bg-indigo-600 px-6 py-3 text-base font-bold text-white hover:bg-indigo-700; }
-.btn-plain { @apply inline-flex min-h-12 items-center justify-center rounded-full border border-slate-300 bg-white px-6 py-3 text-base font-bold hover:bg-slate-50; }
-.btn-warn { @apply inline-flex min-h-12 items-center justify-center rounded-full bg-red-600 px-6 py-3 text-base font-bold text-white hover:bg-red-700; }
-.card { @apply rounded-3xl border border-slate-200 bg-white p-5; }
-.chip { @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold; }
-.muted { @apply text-sm text-slate-500; }
-.num { font-family: var(--font-num); font-weight: 700; line-height: 1; }
+/* In layers, so a utility class on the element wins: a red or amber card, a smaller button, a narrower field. */
+@layer base {
+  body { background: #faf6ec; color: #14281c; font-family: var(--font-sans); font-weight: 500; }
+  input, select, textarea { @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100; }
+  input:disabled { @apply bg-slate-50 text-slate-500; }
+  input[type="checkbox"] { @apply h-5 w-5 shrink-0 rounded p-0 accent-indigo-600 focus:ring-0; }
+  label { @apply mb-1 block text-sm font-bold text-slate-700; }
+  h1 { @apply font-display text-4xl font-semibold tracking-tight sm:text-5xl; }
+  h2 { @apply font-display text-xl font-semibold; }
+}
+@layer components {
+  .btn { @apply inline-flex min-h-12 items-center justify-center rounded-full bg-indigo-600 px-6 py-3 text-base font-bold text-white hover:bg-indigo-700; }
+  .btn-plain { @apply inline-flex min-h-12 items-center justify-center rounded-full border border-slate-300 bg-white px-6 py-3 text-base font-bold hover:bg-slate-50; }
+  .btn-warn { @apply inline-flex min-h-12 items-center justify-center rounded-full bg-red-600 px-6 py-3 text-base font-bold text-white hover:bg-red-700; }
+  .card { @apply rounded-3xl border border-slate-200 bg-white p-5; }
+  .chip { @apply inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold; }
+  .muted { @apply text-sm text-slate-500; }
+  .num { font-family: var(--font-num); font-weight: 700; line-height: 1; }
+  .skel { border-radius: 1.5rem; }
+}
 
 /* The logo breathes slowly so the screen feels alive; people who ask for less motion get a still logo. */
 @keyframes breathe { 0%, 100% { transform: scale(1) rotate(0deg); } 50% { transform: scale(1.08) rotate(-4deg); } }
@@ -68,7 +74,7 @@ details[open] > :not(summary) { animation: rise 0.25s cubic-bezier(0.2, 0.8, 0.2
 .spinner { display: inline-block; width: 1em; height: 1em; margin-right: 0.5em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 999px; animation: spin 0.6s linear infinite; }
 
 @keyframes shimmer { to { background-position: -200% 0; } }
-.skel { border-radius: 1.5rem; background: linear-gradient(100deg, #f1ecdf 40%, #faf6ec 50%, #f1ecdf 60%) 0 0 / 200% 100%; animation: shimmer 1.2s linear infinite; }
+.skel { background: linear-gradient(100deg, #f1ecdf 40%, #faf6ec 50%, #f1ecdf 60%) 0 0 / 200% 100%; animation: shimmer 1.2s linear infinite; }
 
 /* Banners drop from the top of the screen: green after a save, red when something failed. */
 @keyframes toast-in { from { opacity: 0; transform: translateY(-140%); } }
