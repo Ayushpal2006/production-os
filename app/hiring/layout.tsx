@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { hirer, session } from "@/lib/supabase";
 import { Tabs } from "./tabs";
 
-/** Hiring is a full-screen tool of its own: the warm yellow ground, its three screens, no page margins. Each page checks the role again, as a layout is not run on every click. */
+/** Hiring is a full-screen tool of its own: the warm yellow ground, its screens, no page margins. Each page checks the role again, as a layout is not run on every click. */
 export default async function HiringLayout({ children }: LayoutProps<"/hiring">) {
   const { sb, me } = await session();
   if (!hirer(me)) redirect("/");

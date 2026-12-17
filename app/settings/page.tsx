@@ -5,7 +5,7 @@ import { session, type Stage, admin } from "@/lib/supabase";
 import { calendarCanConnect, calendarReady } from "@/lib/calendar";
 import { setCalendarSync, setStage } from "../actions";
 import { PushSwitch } from "./push";
-import { Alert, Shell } from "../ui";
+import { Alert, Head, Shell } from "../ui";
 
 export default async function Settings({ searchParams }: PageProps<"/settings">) {
   const { error } = await searchParams;
@@ -16,7 +16,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
   const stages = (st ?? []) as Stage[];
   return (
     <Shell me={me}>
-      <h1>Settings</h1>
+      <Head title="Settings" art="phone" />
       <Alert error={typeof error === "string" ? error : undefined} />
 
       <form action={setCalendarSync} className="card mt-6 max-w-xl">

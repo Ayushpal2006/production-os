@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { holderName, pipeline, session } from "@/lib/supabase";
-import { Shell, VideoCard, roleName } from "../ui";
+import { Shell, StageArt, VideoCard, roleName } from "../ui";
 
 export default async function Board({ searchParams }: PageProps<"/board">) {
   const kind = (await searchParams).kind === "short" ? "short" : "long";
@@ -13,18 +13,19 @@ export default async function Board({ searchParams }: PageProps<"/board">) {
     </Link>
   );
   return (
-    <Shell me={me}>
+    <Shell me={me} wide>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto">Board</h1>
         {tab("long", "Long videos")}
         {tab("short", "Shorts")}
       </div>
-      <p className="muted mt-1">Every video sits in the step it has reached. Swipe sideways to see all steps.</p>
+      <p className="muted mt-1">Every video sits in the step it has reached.</p>
       <div className="-mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pb-4">
         {p.stages.filter((s) => s.kind === kind).map((s) => {
           const here = p.videos.filter((v) => v.stage_id === s.id);
           return (
             <section key={s.id} className={`min-w-44 flex-1 snap-start rounded-2xl p-2 ${s.is_check ? "bg-indigo-50" : "bg-slate-200/60"}`}>
+              <StageArt s={s} className="mb-2 h-24 rounded-xl" />
               <h2 className="flex items-baseline justify-between px-1 text-sm">
                 <span>{s.pos}. {s.name}</span>
                 <span className="font-normal text-slate-500">{here.length}</span>

@@ -5,9 +5,10 @@ import { all, COLUMNS, fits, nextStage, since, whatsapp, type Bank, type HireSta
 import { admin, hirer, session, today, when, type Role as MemberRole } from "@/lib/supabase";
 import { addInterview, addPerson, deleteInterview, deleteJob, deletePerson, keepPerson, movePerson, onboardPerson, pastePeople, recordWork, sendTest, setJobPublic, updatePerson } from "../../actions";
 import { Go } from "../../go";
-import { Alert, roleName, shortDate } from "../../ui";
+import { Art } from "../../guide/art";
+import { Alert, Face, roleName, shortDate } from "../../ui";
 import { CopyLink } from "../board-copy";
-import { caps, JobChips, JobForm, kinds, Stars, tint } from "../parts";
+import { caps, JobChips, JobForm, kinds, Roles, stageArt, Stars, tint } from "../parts";
 
 const MAX = 40; // cards a stage shows before "Show more": every card carries its own sheet, so hundreds at once are slow on a phone
 
@@ -57,7 +58,8 @@ export default async function Role({ params, searchParams }: PageProps<"/hiring/
   const { data } = await sb.from("hire_jobs").select("*").eq("id", id).maybeSingle();
   if (!data) notFound();
   const j = data as Job;
-  const [people, interviews, works, bank, mb] = await Promise.all([
+  const [jobs, people, interviews, works, bank, mb] = await Promise.all([
+    all<Job>((a, b) => sb.from("hire_jobs").select("*").order("created_at", { ascending: false }).order("id").range(a, b)),
     all<Person>((a, b) => sb.from("hire_people").select("*").eq("job_id", id).order("rating", { ascending: false, nullsFirst: false }).order("stage_at").order("id").range(a, b)),
     all<Interview>((a, b) => sb.from("hire_interviews").select("*").order("at").order("id").range(a, b)),
     all<Omit<Work, "bank_id" | "body" | "reviewed_at">>((a, b) => sb.from("hire_tests").select("id, person_id, title, url, due, token, status, work_url, work_note, sent_at, handed_at, score, feedback").order("sent_at", { ascending: false }).order("id").range(a, b)),
@@ -185,7 +187,7 @@ export default async function Role({ params, searchParams }: PageProps<"/hiring/
           <form action={keepPerson} className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
             {ids(p)}
             <Go name="on" value={p.keep ? "0" : "1"} className={small}>{p.keep ? "Stop keeping" : "Keep for later"}</Go>
-            <span className="min-w-0 flex-1 basis-40 text-xs text-slate-600">{p.keep ? "Kept. They are in Kept for later on the Roles page." : "Good, but not for now? Find them again on the Roles page."}</span>
+            <span className="min-w-0 flex-1 basis-40 text-xs text-slate-600">{p.keep ? "Kept. They are in Kept for later, under Numbers." : "Good, but not for now? Find them again under Numbers."}</span>
           </form>
 
           {p.member_id ? <p className="mt-5 rounded-2xl bg-indigo-50 p-4 font-bold text-indigo-800">On the team</p> : joins(p) && <Join p={p} />}
@@ -252,6 +254,7 @@ export default async function Role({ params, searchParams }: PageProps<"/hiring/
       <li className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 text-sm shadow-sm has-[[name=person]:checked]:border-indigo-500 has-[[name=person]:checked]:ring-2 has-[[name=person]:checked]:ring-indigo-100">
         <div className="flex items-start gap-1">
           <button type="button" popoverTarget={`p-${p.id}`} className="flex min-h-10 min-w-0 flex-1 cursor-pointer flex-col text-left">
+            <Face name={p.name} className="mb-2 h-11 w-11 text-sm" />
             <span className="line-clamp-2 leading-snug font-bold [overflow-wrap:anywhere] hover:underline">{p.name}</span>
             <span className="block text-xs"><Stars n={p.rating} /></span>
             <span className="block text-xs text-slate-600">{since(p.stage_at) === "today" ? "Since today" : `${since(p.stage_at)} here`}{p.keep ? " · kept" : ""}</span>
@@ -281,7 +284,8 @@ export default async function Role({ params, searchParams }: PageProps<"/hiring/
     const here = people.filter((p) => p.stage === stage);
     return (
       <section aria-label={stage} className={`w-64 shrink-0 snap-start rounded-3xl p-2 xl:w-auto xl:min-w-0 ${tint[stage]}`}>
-        <h3 className={`flex justify-between px-2 pt-1.5 pb-3 ${caps} text-slate-700!`}>{stage}<span>{here.length}</span></h3>
+        <Art name={stageArt[stage]} className="h-24 rounded-2xl" />
+        <h3 className={`flex justify-between px-2 pt-2.5 pb-2.5 ${caps} text-slate-700!`}>{stage}<span>{here.length}</span></h3>
         <ul className="space-y-2">{here.slice(0, max).map((p) => <Card key={p.id} p={p} />)}</ul>
         {!here.length && <p className="rounded-2xl border border-dashed border-slate-500/40 px-2 py-6 text-center text-xs text-slate-600">Nobody here</p>}
         {here.length > max && <Link href={`/hiring/${id}?n=${max + MAX}`} scroll={false} className="mt-2 block py-3 text-center text-xs font-bold underline">Show more ({here.length - max} left)</Link>}
@@ -291,9 +295,9 @@ export default async function Role({ params, searchParams }: PageProps<"/hiring/
 
   return (
     <>
-      <Link href="/hiring" className="inline-flex min-h-10 items-center text-sm font-semibold text-indigo-700">← All roles</Link>
+      <Roles jobs={jobs} on={id} />
       <Alert error={typeof q.error === "string" ? q.error : undefined} />
-      <section className="card mt-1 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+      <section className="card mt-3 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
         <div className="min-w-0">
           <h1 className="text-3xl [overflow-wrap:anywhere] sm:text-4xl">{j.title}</h1>
           <p className="muted mt-1">{kinds[j.kind]} · {people.length} {people.length === 1 ? "person" : "people"}</p>
@@ -313,7 +317,7 @@ export default async function Role({ params, searchParams }: PageProps<"/hiring/
       </section>
 
       <div className="mt-3 grid items-start gap-3 lg:grid-cols-3">
-        <details className="card min-w-0 py-3" open={!people.length}>
+        <details className="card min-w-0 py-3">
           <summary className={fold}>Add a candidate</summary>
           <form action={addPerson} className="mt-3 grid gap-3 pb-2 sm:grid-cols-2">{ids()}<StartAt at="new" tests={tests} /><PersonFields /><Go className="btn sm:col-span-2">Add candidate</Go></form>
         </details>

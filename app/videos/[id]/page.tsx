@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { holderName, holds, session, stepDue, today, when, type Member, type Stage, type Video, admin } from "@/lib/supabase";
 import { advance, deleteVideo, reject, savePlan, saveWork, setUrgent } from "../../actions";
-import { Alert, People, Shell, Tell, classes, roleName, shortDate } from "../../ui";
+import { Alert, People, Shell, StageArt, Tell, classes, roleName, shortDate } from "../../ui";
 
 const links = [["script_url", "Script"], ["footage_url", "Raw footage"], ["review_url", "Edit for review"], ["live_url", "YouTube link (unlisted or scheduled until approved)"], ["thumbnail_url", "Thumbnail"]] as const;
 const fieldName: Record<string, string> = {
@@ -98,6 +98,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
             <form action={advance} className="card">
               <input type="hidden" name="id" value={v.id} />
               <input type="hidden" name="count" value={s.checklist.length} />
+              <div className="mb-4 w-48"><StageArt s={s} className="aspect-3/2 rounded-2xl" /></div>
               <h2>{s.is_check ? "Check it" : `Your step: ${s.name}`}</h2>
               {(s.sop_url || guideFor(s.owner_role)) && <a className="mt-1 inline-block text-sm font-semibold text-indigo-700 underline" href={s.sop_url ?? `/guide?role=${guideFor(s.owner_role)}`} target="_blank" rel="noreferrer">How to do this step</a>}
               {linkField && (

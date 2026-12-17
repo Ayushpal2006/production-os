@@ -1,7 +1,7 @@
 import { WINDOW_DAYS, loadScores, numbers } from "@/lib/people";
 import { guideFor } from "@/lib/guide";
 import { session, type Role } from "@/lib/supabase";
-import { Alert, LeaveForm, RoleChip, Shell, leaveNote } from "../ui";
+import { Alert, Head, LeaveForm, RoleChip, Shell, leaveNote } from "../ui";
 
 /** What each role answers for: its targets (KPIs). Kept to lines a person can remember. */
 const owns: Record<Role, string[]> = {
@@ -22,8 +22,7 @@ export default async function MyRole({ searchParams }: PageProps<"/me">) {
   const mySteps = stages.filter((s) => s.owner_role === me.role || (me.role === "senior_editor" && s.owner_role === "editor"));
   return (
     <Shell me={me}>
-      <h1>My role</h1>
-      <p className="mt-2 flex flex-wrap items-center gap-2"><RoleChip role={me.role} />{leaveNote(me) && <span className="chip bg-amber-100 text-amber-900">{leaveNote(me)}</span>}</p>
+      <Head title="My role" art={guideFor(me.role) ? "your-job" : "steps"} role={guideFor(me.role) ?? undefined}><span className="flex flex-wrap items-center gap-2"><RoleChip role={me.role} />{leaveNote(me) && <span className="chip bg-amber-100 text-amber-900">{leaveNote(me)}</span>}</span></Head>
       <Alert error={typeof error === "string" ? error : undefined} />
 
       <section className="card mt-6">

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { markRead, setLeave, signOut } from "./actions";
 import { Go } from "./go";
+import { Art } from "./guide/art";
 import { Nav } from "./nav";
 import { admin, db, onLeave, today, type Member, type Role, type Stage, type Video } from "@/lib/supabase";
 
@@ -48,15 +49,15 @@ export function Shell({ me, wide, children }: { me: Member; wide?: boolean; chil
   return (
     <>
       <header className="glass sticky top-0 z-10 border-b border-slate-200">
-        <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
-          <Link href="/" className="flex items-center gap-2.5 font-display text-lg font-semibold"><img src="/icon.png" alt="" width={36} height={36} className="logo rounded-xl" /><span className="hidden md:inline">TSB Studio</span></Link>
+        <div className={`mx-auto flex items-center gap-4 px-4 py-3 ${wide ? "lg:px-8" : "max-w-6xl"}`}>
+          <Link href="/" className="flex shrink-0 items-center gap-2.5 font-display text-lg font-semibold"><img src="/icon.png" alt="" width={36} height={36} className="logo rounded-xl" /><span className="hidden md:inline">TSB Studio</span></Link>
           <nav aria-label="Main"><Nav /></nav>
           {/* Matches create_video() in the database: only the project manager, co-founders and writers start a video. */}
-          {admin(me) || me.role === "writer" ? <Link href="/videos/new" data-tour="new" className="btn ml-auto min-h-10 px-4 py-2 text-sm">+ New video</Link> : <span className="ml-auto" />}
+          {admin(me) || me.role === "writer" ? <Link href="/videos/new" data-tour="new" className="btn ml-auto min-h-10 px-4 py-2 text-sm whitespace-nowrap">+ New video</Link> : <span className="ml-auto" />}
           <Bell />
           <Link href="/settings" data-tour="settings" aria-label="Settings" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-xl text-slate-600 hover:bg-slate-100">⚙</Link>
           <form action={signOut}>
-            <button className="text-right text-xs text-slate-500 hover:text-slate-900">
+            <button className="text-right text-xs whitespace-nowrap text-slate-500 hover:text-slate-900">
               <span className="block font-semibold text-slate-800">{me.name}</span>Sign out
             </button>
           </form>
@@ -67,6 +68,28 @@ export function Shell({ me, wide, children }: { me: Member; wide?: boolean; chil
       <Nav bar />
     </>
   );
+}
+
+/** The top of a page: its name, one short line, and a drawing that says the same. */
+export function Head({ title, art, role, children }: { title: React.ReactNode; art: string; role?: string; children?: React.ReactNode }) {
+  return (
+    <div className="card flex flex-col-reverse overflow-hidden p-0 sm:grid sm:grid-cols-[minmax(0,1fr)_17rem]">
+      <div className="p-5 sm:self-center sm:p-7"><h1>{title}</h1>{children && <div className="muted mt-2 max-w-xl">{children}</div>}</div>
+      <Art name={art} role={role} className="h-40 sm:h-full" />
+    </div>
+  );
+}
+
+/** The drawing of a step on the board: the person whose turn it is. */
+export function StageArt({ s, className }: { s: Pick<Stage, "name" | "pos" | "is_check" | "owner_role">; className?: string }) {
+  return s.name === "Published" ? <Art name="export" className={className} /> : s.is_check ? <Art name={s.pos > 3 ? "before-you-start" : "facts"} className={className} /> : <Art name="your-job" role={s.owner_role} className={className} />;
+}
+
+/** A round picture with the first letters of a name. The same name always has the same colour. */
+export function Face({ name, className = "h-10 w-10 text-sm" }: { name: string; className?: string }) {
+  const looks = ["bg-[#ffd24a]", "bg-[#8fd0f5]", "bg-[#b9a5f0]", "bg-[#ff9d7d]", "bg-[#5fe0a3]", "bg-[#f7a8c4]"];
+  const letters = name.trim().split(/\s+/).filter((_, i, all) => !i || i === all.length - 1).map((w) => [...w][0]?.toUpperCase() ?? "").join("");
+  return <span aria-hidden className={`grid shrink-0 place-items-center rounded-full font-bold text-slate-900 ${looks[[...name].reduce((n, c) => n + c.codePointAt(0)!, 0) % looks.length]} ${className}`}>{letters}</span>;
 }
 
 /** Super admins choose how people hear about what they just added: a phone notification, an email, both or neither. Read by how() in actions.ts. */
@@ -84,16 +107,19 @@ export function Tell({ who = "them", phone = true }: { who?: string; phone?: boo
 /** One video as a card: used on My work and on the board. */
 export function VideoCard({ v, stage, holder, late, sentBack, due }: { v: Video; stage?: Stage; holder: string; late: boolean; sentBack: boolean; due?: string | null }) {
   return (
-    <Link href={`/videos/${v.id}`} className="card block p-3 hover:border-indigo-400">
-      <p className="font-semibold leading-snug">{v.title}</p>
-      <p className="muted mt-1">{stage ? `${stage.name} · ` : ""}{holder}</p>
-      <p className="mt-2 flex flex-wrap items-center gap-1.5">
-        <span className="chip bg-slate-100 font-mono text-slate-600">{v.code}</span>
-        {v.urgent && <span className="chip bg-red-600 text-white">Urgent</span>}
-        {due && <span className="chip bg-slate-100 text-slate-700">Due {shortDate(due)}</span>}
-        {late && <span className="chip bg-red-100 text-red-800">Late</span>}
-        {sentBack && <span className="chip bg-orange-100 text-orange-900">Sent back</span>}
-      </p>
+    <Link href={`/videos/${v.id}`} className="card flex items-start gap-3 p-3 hover:border-indigo-400">
+      {stage && <span className="w-24 shrink-0"><StageArt s={stage} className="aspect-square rounded-2xl" /></span>}
+      <span className="block min-w-0 flex-1">
+        <span className="block font-semibold leading-snug">{v.title}</span>
+        <span className="muted mt-1 block">{stage ? `${stage.name} · ` : ""}{holder}</span>
+        <span className="mt-2 flex flex-wrap items-center gap-1.5">
+          <span className="chip bg-slate-100 font-mono text-slate-600">{v.code}</span>
+          {v.urgent && <span className="chip bg-red-600 text-white">Urgent</span>}
+          {due && <span className="chip bg-slate-100 text-slate-700">Due {shortDate(due)}</span>}
+          {late && <span className="chip bg-red-100 text-red-800">Late</span>}
+          {sentBack && <span className="chip bg-orange-100 text-orange-900">Sent back</span>}
+        </span>
+      </span>
     </Link>
   );
 }

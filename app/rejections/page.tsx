@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { daysAgo, session, today, type Member, type Stage, admin } from "@/lib/supabase";
-import { Shell, shortDate, why } from "../ui";
+import { Art } from "../guide/art";
+import { Head, Shell, shortDate, why } from "../ui";
 
 export default async function Rejections() {
   const { sb, me } = await session();
@@ -25,10 +26,9 @@ export default async function Rejections() {
 
   return (
     <Shell me={me}>
-      <h1>Sent back</h1>
-      <p className="muted mt-1">
+      <Head title="Sent back" art="sent-back">
         {admin(me) ? "Every piece of work that was sent back for a fix, newest first." : "Work of yours that was sent back, and work you sent back."}
-      </p>
+      </Head>
       {repeats.map(([key, n]) => {
         const [pid, cls] = key.split("|");
         return (
@@ -37,7 +37,7 @@ export default async function Rejections() {
           </p>
         );
       })}
-      {!rows.length && <p className="mt-6 text-slate-600">Nothing has been sent back yet.</p>}
+      {!rows.length && <div className="card mt-4 grid grid-cols-[8rem_1fr] items-center gap-4 p-3 sm:grid-cols-[14rem_1fr]"><Art name="rest" className="rounded-2xl" /><p className="text-slate-600">Nothing has been sent back yet.</p></div>}
       <ul className="mt-4 space-y-2">
         {rows.map((r) => (
           <li key={r.id} className="card text-sm">

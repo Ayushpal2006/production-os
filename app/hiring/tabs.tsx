@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-const tabs = [["/hiring", "Roles"], ["/hiring/review", "Review work"], ["/hiring/bank", "Bank"]] as const;
+const tabs = [["/hiring", "Board"], ["/hiring/review", "Review work"], ["/hiring/bank", "Bank"], ["/hiring/numbers", "Numbers"]] as const;
 
-/** The three hiring screens. A role's own page belongs to Roles. */
+/** The hiring screens. A role's own page belongs to Board. */
 export function Tabs({ waiting }: { waiting: number }) {
   const path = usePathname();
   const on = tabs.findLast(([href]) => path.startsWith(href))?.[0];

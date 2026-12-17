@@ -18,7 +18,7 @@ export function Nav({ bar }: { bar?: boolean }) {
   const on = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
   if (!bar) return (
     <div className="hidden gap-1 sm:flex">
-      {links.map(([href, label]) => (
+      {[...links, ["/leaderboard", "Leaderboard"] as const].map(([href, label]) => (
         <Link key={href} href={href} data-tour={`nav-${href}`} aria-current={on(href) ? "page" : undefined}
           className={`rounded-full px-4 py-2 text-sm font-bold transition-colors ${on(href) ? "bg-indigo-100 text-indigo-800" : "text-slate-600 hover:bg-slate-100"}`}>
           {label}

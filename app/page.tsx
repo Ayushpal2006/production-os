@@ -4,7 +4,8 @@ import { holderName, holds, onLeave, personField, pipeline, session, today, type
 import { addTask, doneTask, giveTo, markRead } from "./actions";
 import { Tour } from "./tour";
 import { forToday } from "@/lib/score";
-import { Alert, Shell, Tell, VideoCard, leaveNote, roleName, shortDate } from "./ui";
+import { Art } from "./guide/art";
+import { Alert, Head, Shell, Tell, VideoCard, leaveNote, roleName, shortDate } from "./ui";
 
 export default async function MyWork({ searchParams }: PageProps<"/">) {
   const { error, tour } = await searchParams;
@@ -60,23 +61,25 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
     ["Date changed", p.videos.filter((v) => v.date_moves > 0).length, "Publish date was moved"],
   ] as const;
 
+  const makes = ["writer", "presenter", "editor", "senior_editor", "designer"].includes(me.role);
+  const places: [string, string, string, boolean?][] = [
+    ["/guide", "Learn your role", "four-parts"], ["/me", "My role", "steps"], ["/ideas", "Idea bank", "part-1"], ["/leaderboard", "Leaderboard", "podium"],
+    ["/plan", "Today’s plan", "plan", boss], ["/hiring", "Hiring", "interview", hirer(me)], ["/score", "Scorecard", "facts", boss], ["/views", "Views", "part-2", boss],
+  ];
+
   return (
     <Shell me={me}>
       <Tour role={me.role} force={tour === "1"} />
-      <h1>Hello, {me.name.split(" ")[0]}</h1>
-      <p className="muted mt-1">
+      <Head title={`Hello, ${me.name.split(" ")[0]}`} art={makes ? "your-job" : me.role === "hr" ? "interview" : "team"} role={me.role === "senior_editor" ? "editor" : me.role}>
         {todo ? `${todo} thing${todo > 1 ? "s" : ""} for today.` : "Nothing is waiting for you today."}{later ? ` ${later} more for later.` : ""}
-      </p>
+      </Head>
       <Alert error={typeof error === "string" ? error : undefined} />
-      <nav aria-label="More" className="mt-4 flex flex-wrap gap-2">
-        <Link href="/guide" data-tour="guide" className="btn-plain min-h-10 px-4 py-2 text-sm">Learn your role</Link>
-        <Link href="/me" className="btn-plain min-h-10 px-4 py-2 text-sm">My role and numbers</Link>
-        <Link href="/ideas" className="btn-plain min-h-10 px-4 py-2 text-sm">Idea bank</Link>
-        <Link href="/leaderboard" className="btn-plain min-h-10 px-4 py-2 text-sm">Leaderboard</Link>
-        {boss && <Link href="/plan" className="btn-plain min-h-10 px-4 py-2 text-sm">Today’s plan</Link>}
-        {hirer(me) && <Link href="/hiring" className="btn-plain min-h-10 px-4 py-2 text-sm">Hiring</Link>}
-        {boss && <Link href="/score" className="btn-plain min-h-10 px-4 py-2 text-sm">Scorecard</Link>}
-        {boss && <Link href="/views" className="btn-plain min-h-10 px-4 py-2 text-sm">Views</Link>}
+      <nav aria-label="More" className="-mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-4 sm:overflow-visible sm:px-0 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
+        {places.filter(([, , , can]) => can !== false).map(([href, name, art]) => (
+          <Link key={href} href={href} data-tour={href === "/guide" ? "guide" : undefined} className="card block w-32 shrink-0 snap-start p-2 text-center hover:border-indigo-400 sm:w-auto">
+            <Art name={art} className="aspect-3/2 rounded-2xl" /><span className="mt-2 block pb-1 text-sm leading-tight font-bold">{name}</span>
+          </Link>
+        ))}
       </nav>
 
       {/* Without data (a failed read) the card stays away: "nothing is planned" could be wrong. */}
@@ -144,9 +147,9 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
         {nowV.length ? (
           <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{nowV.map(mineCard)}</div>
         ) : !nowT.length && (
-          <p className="card mt-3 text-sm text-slate-600">
+          <div className="card mt-3 grid grid-cols-[8rem_1fr] items-center gap-4 p-3 text-sm text-slate-600 sm:grid-cols-[14rem_1fr]"><Art name="rest" className="rounded-2xl" /><p>
             All done for today. See everything in progress on the <Link href="/board" className="font-semibold text-indigo-700 underline">board</Link>.
-          </p>
+          </p></div>
         )}
         {!!later && (
           <details className="card mt-3">

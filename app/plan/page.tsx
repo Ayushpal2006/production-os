@@ -4,7 +4,7 @@ import { dueDate } from "@/lib/score";
 import { admin, session, today, type Member, type Role, type Task } from "@/lib/supabase";
 import { addPlan, deleteRoutine, dropPlanItem, saveRoutine, sendPlan, setPlanItem } from "../actions";
 import { Go } from "../go";
-import { Alert, RoleChip, Shell, Tell, roleName, shortDate } from "../ui";
+import { Alert, Face, Head, RoleChip, Shell, Tell, roleName, shortDate } from "../ui";
 
 type Item = { id: string; title: string; member_id: string | null; urgent: boolean; status: "draft" | "sent" };
 type Routine = { id: string; title: string; member_id: string | null; role: Role | null; days: number[] };
@@ -110,7 +110,7 @@ export default async function Plan({ searchParams }: PageProps<"/plan">) {
 
   return (
     <Shell me={me}>
-      <h1>{day === now ? "Today’s plan" : "Plan ahead"}</h1>
+      <Head title={day === now ? "Today’s plan" : "Plan ahead"} art="plan">Write the tasks, check who gets what, then approve.</Head>
       <Alert error={typeof error === "string" ? error : failed} />
       <nav aria-label="Day" className="mt-4 flex flex-wrap gap-2">
         {days.map((x) => (
@@ -144,7 +144,7 @@ export default async function Plan({ searchParams }: PageProps<"/plan">) {
               const list = of(drafts, m.id), n = openFor(m);
               return (
                 <div key={m.id} className="card min-w-0 p-4">
-                  <h3 className="flex flex-wrap items-center gap-2 font-bold">{m.name} <RoleChip role={m.role} />{away(m) && <span className="chip bg-red-100 text-red-800">On leave till {shortDate(m.leave_to!)}</span>}</h3>
+                  <h3 className="flex flex-wrap items-center gap-2 font-bold"><Face name={m.name} />{m.name} <RoleChip role={m.role} />{away(m) && <span className="chip bg-red-100 text-red-800">On leave till {shortDate(m.leave_to!)}</span>}</h3>
                   <p className="muted mt-1">{n ? `Already has ${count(n, "open task")}.` : "Has no other open tasks."}</p>
                   {list.length ? <ul className="mt-3 space-y-3">{list.map(draftRow)}</ul> : <p className="mt-3 text-sm font-semibold text-slate-600">{away(m) ? "Away, so no new task." : "No new task yet."}</p>}
                 </div>

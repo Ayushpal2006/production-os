@@ -1,12 +1,9 @@
 import { Go } from "../go";
 import { signInEmail, signInGoogle } from "../actions";
+import { Art } from "../guide/art";
 import { Alert } from "../ui";
 
-const points = [
-  ["See your work", "Open the studio and the videos waiting for you are right there."],
-  ["Paste the link, press Done", "No long forms. One link, one button, and it moves to the next person."],
-  ["Nothing gets lost", "Every script, shoot and edit has one owner and one place."],
-];
+const points = ["See your work", "Paste the link, press Done", "Nothing gets lost"];
 
 export default async function Login({ searchParams }: PageProps<"/login">) {
   const { error, sent } = await searchParams;
@@ -18,12 +15,13 @@ export default async function Login({ searchParams }: PageProps<"/login">) {
           <img src="/icon.png" alt="" width={44} height={44} className="logo rounded-xl" />TSB Studio
         </div>
         <div>
+          <Art name="team" className="mb-8 max-w-sm rounded-3xl" />
           <p className="font-display text-5xl leading-[1.05] font-semibold">Every video,<br />from script<br />to <span className="text-indigo-400">published.</span></p>
-          <ul className="mt-10 space-y-5">
-            {points.map(([t, d]) => (
+          <ul className="mt-8 space-y-3">
+            {points.map((t) => (
               <li key={t} className="flex gap-4">
                 <span aria-hidden className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-indigo-400" />
-                <span><b className="block">{t}</b><span className="text-sm text-white/70">{d}</span></span>
+                <b>{t}</b>
               </li>
             ))}
           </ul>

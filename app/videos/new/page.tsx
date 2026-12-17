@@ -1,7 +1,7 @@
 import { Go } from "../../go";
 import { session, type Member, admin } from "@/lib/supabase";
 import { createVideo } from "../../actions";
-import { Alert, People, Shell, Tell } from "../../ui";
+import { Alert, Head, People, Shell, Tell } from "../../ui";
 
 export default async function NewVideo({ searchParams }: PageProps<"/videos/new">) {
   const { error } = await searchParams;
@@ -9,8 +9,7 @@ export default async function NewVideo({ searchParams }: PageProps<"/videos/new"
   const [ch, mb] = await Promise.all([sb.from("channels").select("id, name"), sb.from("members").select("*").order("name")]);
   return (
     <Shell me={me}>
-      <h1>New video</h1>
-      <p className="muted mt-1">Only the title is needed. People and the date can be added later.</p>
+      <Head title="New video" art="read-then-record">Only the title is needed. People and the date can be added later.</Head>
       <Alert error={typeof error === "string" ? error : undefined} />
       <form action={createVideo} className="card mt-4 grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2"><label htmlFor="title">Working title</label><input id="title" name="title" required /></div>

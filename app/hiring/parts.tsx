@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { saveJob } from "../actions";
 import { Go } from "../go";
 import { shortDate } from "../ui";
@@ -30,21 +31,41 @@ export function JobChips({ j }: { j: Job }) {
 
 /** Adds a role, or changes `j`. */
 export function JobForm({ j }: { j?: Job }) {
+  const at = j?.id ?? "role"; // the form for a new role and the one for this role are on the same page
   const pick = (name: "kind" | "priority" | "status", label: string, all: Record<string, string>, first: string) => (
-    <div><label htmlFor={name}>{label}</label><select id={name} name={name} defaultValue={j?.[name] ?? first}>{Object.entries(all).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+    <div><label htmlFor={`${name}-${at}`}>{label}</label><select id={`${name}-${at}`} name={name} defaultValue={j?.[name] ?? first}>{Object.entries(all).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
   );
   return (
     // A new key after each save: a <select> would otherwise fall back to its old value and the next save would write it back.
     <form key={JSON.stringify(j)} action={saveJob} className="mt-4 grid gap-3 sm:grid-cols-2">
       <input type="hidden" name="id" value={j?.id ?? ""} />
-      <div><label htmlFor="title">Role</label><input id="title" name="title" placeholder="Video editor" defaultValue={j?.title} required /></div>
-      <div><label htmlFor="team">Team</label><input id="team" name="team" placeholder="Post-production" defaultValue={j?.team ?? ""} /></div>
+      <div><label htmlFor={`title-${at}`}>Role</label><input id={`title-${at}`} name="title" placeholder="Video editor" defaultValue={j?.title} required /></div>
+      <div><label htmlFor={`team-${at}`}>Team</label><input id={`team-${at}`} name="team" placeholder="Post-production" defaultValue={j?.team ?? ""} /></div>
       {pick("kind", "Type", kinds, "full_time")}
       {pick("priority", "Priority", priorities, "medium")}
       {pick("status", "Status", statuses, "open")}
-      <div><label htmlFor="target">Hire by</label><input id="target" name="target" type="date" defaultValue={j?.target ?? ""} /></div>
-      <div className="sm:col-span-2"><label htmlFor="note">What this person will do</label><textarea id="note" name="note" rows={3} defaultValue={j?.note ?? ""} /></div>
+      <div><label htmlFor={`target-${at}`}>Hire by</label><input id={`target-${at}`} name="target" type="date" defaultValue={j?.target ?? ""} /></div>
+      <div className="sm:col-span-2"><label htmlFor={`note-${at}`}>What this person will do</label><textarea id={`note-${at}`} name="note" rows={3} defaultValue={j?.note ?? ""} /></div>
       <Go className="btn sm:col-span-2">{j ? "Save role" : "Add role"}</Go>
     </form>
+  );
+}
+
+/** The drawing above each stage. */
+export const stageArt: Record<HireStage, string> = { applied: "apply", screen: "facts", assignment: "read-then-record", interview: "interview", offer: "hand-over", hired: "first-work", rejected: "sent-back" };
+
+/** Every role as a button, so the board changes with one tap, and a button that adds a role. `on` is the role whose board is open. */
+export function Roles({ jobs, on }: { jobs: Job[]; on?: string }) {
+  const open = jobs.filter((j) => j.status === "open" || j.id === on), rest = jobs.filter((j) => !open.includes(j));
+  const pill = (j: Job) => <Link key={j.id} href={`/hiring/${j.id}`} aria-current={j.id === on ? "page" : undefined} className={`${j.id === on ? "btn" : "btn-plain"} min-h-10 px-4 py-2 text-sm`}>{j.title}</Link>;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <nav aria-label="Roles" className="contents">{open.map(pill)}</nav>
+      <button type="button" popoverTarget="new-role" className="inline-flex min-h-10 cursor-pointer items-center rounded-full border border-dashed border-slate-500 px-4 text-sm font-bold hover:bg-white">+ Add a role</button>
+      {!!rest.length && <details className="relative"><summary className="cursor-pointer py-2 text-sm font-bold text-slate-600">Paused and closed ({rest.length})</summary><div className="mt-2 flex flex-wrap gap-2">{rest.map(pill)}</div></details>}
+      <div id="new-role" popover="auto" className="m-auto w-[min(94vw,36rem)] overflow-hidden rounded-3xl border border-slate-200 bg-white text-left text-sm text-slate-900 shadow-2xl backdrop:bg-black/40">
+        <div className="max-h-[88dvh] overflow-y-auto overscroll-contain p-6"><h2 className="text-2xl">Add a role</h2><JobForm /></div>
+      </div>
+    </div>
   );
 }

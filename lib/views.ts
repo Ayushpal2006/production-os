@@ -26,6 +26,8 @@ export function gained(readings: Reading[], from: string, to: string): { views: 
   return { views: Math.max(0, end.yt_total - start.yt_total), from: start.day, to: end.day };
 }
 
-/** Views of the uploads published from `from` to `to` on one platform. */
-export const published = (posts: (Pick<Upload, "day" | "views"> & { source: string })[], source: "YT" | "IG", from: string, to: string) =>
-  posts.filter((p) => p.source === source && p.day >= from && p.day <= to).reduce((n, p) => n + (p.views ?? 0), 0);
+/** Views so far of the posts published from `from` to `to` on one platform. Missing when none of them has a count: "not known" is not zero. */
+export function sumOf(posts: Pick<Upload, "day" | "views" | "on">[], on: "YT" | "IG", from: string, to: string): number | undefined {
+  const counted = posts.filter((p) => p.on === on && p.day >= from && p.day <= to && p.views !== undefined);
+  return counted.length ? counted.reduce((n, p) => n + p.views!, 0) : undefined;
+}

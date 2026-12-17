@@ -1,7 +1,8 @@
 import { Go } from "../go";
 import { session, type Member, type Role, admin } from "@/lib/supabase";
 import { addMember, approveRequest, declineRequest, removeMember, updateMember } from "../actions";
-import { Alert, LeaveForm, RoleChip, Shell, leaveNote, roleName } from "../ui";
+import { RoleMark } from "../guide/art";
+import { Alert, Face, Head, LeaveForm, RoleChip, Shell, leaveNote, roleName } from "../ui";
 import { guideFor } from "@/lib/guide";
 
 const roles = Object.keys(roleName) as Role[];
@@ -18,8 +19,7 @@ export default async function Team({ searchParams }: PageProps<"/team">) {
   const { data: waiting } = pm ? await sb.from("join_requests").select("user_id, name, email").order("created_at") : { data: [] };
   return (
     <Shell me={me}>
-      <h1>Team</h1>
-      <p className="muted mt-1">{members.length} {members.length === 1 ? "person" : "people"}. Each person signs in with the email shown here. The role is their main job; on any video you can still give anyone any task.</p>
+      <Head title="Team" art="team">{members.length} {members.length === 1 ? "person" : "people"}. The role is their main job; on any video you can still give anyone any task.</Head>
       <Alert error={typeof error === "string" ? error : undefined} />
 
       {!!waiting?.length && (
@@ -47,28 +47,27 @@ export default async function Team({ searchParams }: PageProps<"/team">) {
       )}
 
       {pm && (
-        <form action={addMember} className="card mt-6 grid gap-3 sm:grid-cols-[1fr_1fr_12rem_auto] sm:items-end">
-          <h2 className="sm:col-span-4">Add a person before they sign in (optional)</h2>
+        <details className="card mt-4"><summary className="cursor-pointer font-bold">Add a person before they sign in (optional)</summary>
+        <form action={addMember} className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_12rem_auto] sm:items-end">
           <div><label htmlFor="name">Name</label><input id="name" name="name" required /></div>
           <div><label htmlFor="email">Email they sign in with</label><input id="email" name="email" type="email" required /></div>
           <div><label htmlFor="role">Role</label><RoleSelect id="role" /></div>
           <Go className="btn">Add</Go>
-        </form>
+        </form></details>
       )}
 
       <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {members.map((m) => (
-          <li key={m.id} className="card">
-            <div className="flex items-center gap-3">
-              <span aria-hidden className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-indigo-100 font-bold text-indigo-800">
-                {m.name.slice(0, 1).toUpperCase()}
-              </span>
-              <div className="min-w-0">
+          <li key={m.id} className="card p-3">
+            <RoleMark role={m.role} className="h-28 rounded-2xl" />
+            <div className="flex items-end gap-3 px-2">
+              <Face name={m.name} className="-mt-7 h-16 w-16 border-4 border-white text-xl" />
+              <div className="min-w-0 pt-2">
                 <p className="truncate font-semibold">{m.name}{m.id === me.id && " (you)"}</p>
                 <p className="muted truncate">{m.email}</p>
               </div>
             </div>
-            <p className="mt-3 flex flex-wrap items-center gap-2">
+            <p className="mt-3 flex flex-wrap items-center gap-2 px-2">
               <RoleChip role={m.role} />
               {leaveNote(m) && <span className="chip bg-amber-100 text-amber-900">{leaveNote(m)}</span>}
               {pm && guideFor(m.role) && (
@@ -79,7 +78,7 @@ export default async function Team({ searchParams }: PageProps<"/team">) {
               </span>
             </p>
             {(pm || m.id === me.id) && (
-              <details className="mt-3 border-t border-slate-100 pt-3">
+              <details className="mx-2 mt-3 border-t border-slate-100 py-3">
                 <summary className="cursor-pointer text-sm font-semibold text-indigo-700">{pm ? "Change, or set leave" : "Set my leave"}</summary>
                 <div className="mt-3"><LeaveForm m={m} back="/team" /></div>
                 {pm && (

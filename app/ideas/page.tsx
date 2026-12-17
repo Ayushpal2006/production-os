@@ -1,7 +1,8 @@
 import { Go } from "../go";
 import { session, today, admin } from "@/lib/supabase";
 import { addIdea, deleteIdea, planIdea } from "../actions";
-import { Alert, Shell } from "../ui";
+import { Art } from "../guide/art";
+import { Alert, Head, Shell } from "../ui";
 
 type Idea = { id: string; kind: "long" | "short"; title: string; note: string | null; created_by: string | null };
 
@@ -16,8 +17,7 @@ export default async function Ideas({ searchParams }: PageProps<"/ideas">) {
   const canPlan = admin(me) || me.role === "writer";
   return (
     <Shell me={me}>
-      <h1>Idea bank</h1>
-      <p className="muted mt-1">Anyone can drop an idea here. {canPlan ? "Pick a date and it becomes a video on the calendar." : "The project manager or a writer turns it into a video."}</p>
+      <Head title="Idea bank" art="part-1">Anyone can drop an idea here. {canPlan ? "Pick a date and it becomes a video on the calendar." : "The project manager or a writer turns it into a video."}</Head>
       <Alert error={typeof error === "string" ? error : undefined} />
 
       <form action={addIdea} className="card mt-6 grid gap-3 sm:grid-cols-[1fr_10rem] sm:items-end">
@@ -30,7 +30,7 @@ export default async function Ideas({ searchParams }: PageProps<"/ideas">) {
         <Go className="btn sm:col-span-2 sm:justify-self-start">Add idea</Go>
       </form>
 
-      {!list.length && <p className="card mt-4 text-sm text-slate-600">No ideas yet. Add the first one above.</p>}
+      {!list.length && <div className="card mt-4 grid grid-cols-[8rem_1fr] items-center gap-4 p-3 text-sm text-slate-600 sm:grid-cols-[14rem_1fr]"><Art name="videos-that-worked" className="rounded-2xl" /><p>No ideas yet. Add the first one above.</p></div>}
       <ul className="mt-4 space-y-3">
         {list.map((i) => (
           <li key={i.id} className="card">

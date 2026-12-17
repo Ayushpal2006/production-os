@@ -1,4 +1,4 @@
-// The drawings of the role guide: one small cast of people, drawn in code so they stay sharp, light and in our colours.
+// The drawings of the studio: one small cast of people, drawn in code so they stay sharp, light and in our colours.
 // A person stands at the base of the neck (0,0). Arms run from the shoulder through a bend to the hand, in the scene's own units.
 const INK = "#14281c", MINT = "#00d579", LEAF = "#0f7a4a", SUN = "#ffd24a", CORAL = "#ff8b66", SKY = "#8fd0f5", LILAC = "#b9a5f0", PAPER = "#fffdf7";
 const BACK = { mint: "#c9f2d6", sun: "#ffe9a8", coral: "#ffd3c2", sky: "#d3ecfb", lilac: "#e4dbfb" };
@@ -103,6 +103,12 @@ const scenes: Record<string, [keyof typeof BACK, React.ReactNode]> = {
   "face-and-text": ["coral", <><rect x="150" y="30" width="226" height="134" rx="12" fill={PAPER} {...line} /><svg x="160" y="40" width="206" height="114" viewBox="0 0 206 114"><rect width="206" height="114" fill={MINT} /><Person who="presenter" x={146} y={88} s={1.05} mood="wow" look={-2} /></svg><rect x="174" y="62" width="74" height="26" rx="6" fill={SUN} {...line} /><rect x="174" y="98" width="52" height="26" rx="6" fill={PAPER} {...line} /><Person who="designer" x={76} y={156} s={1.05} look={3} mood="grin" r={[[64, 50], [66, 10]]} /></>],
   "first-work": ["sun", <><Person who="writer" x={84} y={150} look={2} mood="grin" l={[[-60, 30], [-44, -30]]} /><Person who="editor" x={318} y={150} look={-2} mood="grin" r={[[60, 30], [44, -30]]} /><Person who="presenter" x={200} y={140} s={1.12} mood="grin" l={[[-62, 20], [-50, -36]]} r={[[62, 20], [50, -36]]} /><path d="M200 8l7 14 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2Z" fill={MINT} {...line} /></>],
   team: ["mint", <><Person who="manager" x={62} y={146} s={0.95} look={2} /><Person who="designer" x={342} y={146} s={0.95} look={-2} mood="grin" /><Person who="writer" x={132} y={158} s={1.02} mood="grin" /><Person who="editor" x={272} y={158} s={1.02} mood="smile" /><Person who="presenter" x={202} y={150} s={1.18} mood="grin" /></>],
+  apply: ["sun", <><Person who="writer" x={116} y={142} s={1.15} look={3} mood="grin" l={[[-72, 26], [-62, -32]]} r={[[74, 78], [88, 46]]} /><Doc x={282} y={138} s={2} r={5} marks={[CORAL, SKY, MINT]} /><Tick x={346} y={66} s={1.1} /></>],
+  interview: ["sky", <><Person who="manager" x={104} y={148} s={1.1} look={3} l={[[-66, 86], [-18, 84]]} r={[[70, 76], [52, 40]]} /><Person who="presenter" x={300} y={148} s={1.1} look={-3} mood="grin" l={[[-66, 84], [-28, 82]]} r={[[66, 84], [26, 82]]} /><Desk y={232} /><Bubble x={172} y={46} w={72} h={44}><path d="M-18-6H18M-18 6H6" {...line} /></Bubble><Bubble flip x={240} y={84} w={58} h={38}><circle cx="-12" r="3.500" fill={INK} /><circle r="3.500" fill={INK} /><circle cx="12" r="3.500" fill={INK} /></Bubble></>],
+  podium: ["sun", <><Person who="editor" x={88} y={124} s={0.92} look={2} mood="grin" /><Person who="designer" x={312} y={136} s={0.92} look={-2} /><Person who="presenter" x={200} y={92} s={1.02} mood="grin" l={[[-68, 20], [-56, -38]]} r={[[68, 20], [56, -38]]} />{([[30, 180, SKY, 2], [142, 150, MINT, 1], [254, 194, CORAL, 3]] as const).map(([x, y, c, n]) => <g key={n}><rect x={x} y={y} width="114" height="120" rx="8" fill={c} {...line} /><text x={x + 57} y={y + 44} textAnchor="middle" fontSize="34" fontWeight="700" fill={INK} fontFamily="var(--font-display)">{n}</text></g>)}</>],
+  plan: ["coral", <><rect x="186" y="30" width="188" height="154" rx="12" fill={PAPER} {...line} /><path d="M249 30V184M312 30V184" {...line} />{([[198, 46, SUN], [198, 92, SKY], [261, 46, MINT], [261, 92, CORAL], [261, 138, LILAC], [324, 46, SKY]] as const).map(([x, y, c]) => <rect key={`${x}${y}`} x={x} y={y} width="39" height="34" rx="5" fill={c} {...line} strokeWidth="2" />)}<Person who="manager" x={100} y={144} s={1.15} look={3} mood="grin" r={[[78, 62], [84, 18]]} /></>],
+  phone: ["lilac", <><Person who="editor" x={136} y={140} s={1.15} look={3} mood="grin" l={[[-68, 86], [-18, 88]]} r={[[78, 84], [96, 44]]} /><g transform="translate(282 130) rotate(6)"><rect x="-44" y="-80" width="88" height="160" rx="15" fill={INK} {...line} /><rect x="-37" y="-70" width="74" height="140" rx="9" fill={PAPER} />{[CORAL, SUN, MINT].map((c, i) => <rect key={c} x="-30" y={-56 + i * 38} width="60" height="28" rx="7" fill={c} {...line} strokeWidth="2" />)}</g><circle cx="334" cy="54" r="18" fill="#f0563f" {...line} /><path d="M334 45v10M334 62v.5" stroke={PAPER} strokeWidth="5" strokeLinecap="round" /></>],
+  rest: ["mint", <><Plant x={338} y={188} s={1.2} /><Person who="designer" x={180} y={136} s={1.15} mood="shut" tilt={-4} l={[[-68, 88], [-24, 78]]} r={[[68, 88], [24, 78]]}><path d="M-20 54H20V80Q20 92 8 92H-8Q-20 92-20 80Z" fill={PAPER} {...line} /><path d="M-7 46q-5-7 0-13M7 46q-5-7 0-13" fill="none" {...line} strokeWidth="2.200" /></Person><Desk y={240} /></>],
   yes: ["mint", <><Person who="presenter" x={170} y={150} s={1.3} mood="grin" r={[[78, 60], [64, 22]]} /><Tick x={318} y={92} s={2.2} /></>],
   no: ["coral", <><Person who="manager" x={170} y={150} s={1.3} mood="hmm" l={[[-68, 92], [26, 70]]} r={[[68, 92], [-26, 62]]} /><Tick bad x={318} y={92} s={2.2} /></>],
   steps: ["sky", <><Person who="designer" x={130} y={150} s={1.25} look={3} r={[[80, 66], [84, 18]]} />{[0, 1, 2].map((i) => <g key={i}><circle cx="290" cy={62 + i * 66} r="25" fill={[SUN, MINT, CORAL][i]} {...line} /><text x="290" y={72 + i * 66} textAnchor="middle" fontSize="27" fontWeight="700" fill={INK} fontFamily="var(--font-display)">{i + 1}</text></g>)}</>],
@@ -115,5 +121,18 @@ export function Art({ name, role = "writer", className }: { name: string; role?:
   const [bg, body] = part ? [(["coral", "sky", "lilac", "mint"] as const)[+part[1] - 1], PARTS[+part[1] - 1]] : name === "your-job" ? [jobBack[role], jobs[role]] : scenes[name] ?? scenes.team;
   return <svg viewBox="0 0 400 260" preserveAspectRatio="xMidYMid slice" aria-hidden className={`block w-full ${className ?? ""}`}><rect x="-200" y="-200" width="800" height="660" fill={BACK[bg]} />{body}</svg>;
 }
-/** For the test: every module must have its own drawing. */
-export const drawn = Object.keys(scenes);
+
+const MARKS: Record<string, [keyof typeof BACK, React.ReactNode]> = {
+  writer: ["sun", <Doc key="m" x={0} y={0} marks={[CORAL, SUN, MINT, SKY]} r={-6} />],
+  presenter: ["coral", <g key="m" transform="translate(6 6)"><Cam x={0} y={0} s={0.85} /></g>],
+  editor: ["sky", <Laptop key="m" x={0} y={30} s={0.85}><Play x={0} y={-36} /></Laptop>],
+  designer: ["lilac", <g key="m"><rect x="-40" y="-28" width="80" height="54" rx="7" fill={PAPER} {...line} /><circle cx="-18" cy="-4" r="10" fill={CORAL} {...line} /><path d="M-38 24-6 2 10 14 22 4 38 18V24Z" fill={MINT} {...line} /></g>],
+  pm: ["mint", <g key="m"><rect x="-30" y="-36" width="60" height="72" rx="7" fill={PAPER} {...line} />{[-18, 2, 22].map((y) => <g key={y}><circle cx="-16" cy={y} r="5" fill={MINT} {...line} strokeWidth="2" /><path d={`M-3 ${y}H18`} {...line} /></g>)}</g>],
+  lead: ["sun", <path key="m" d="M0-36 10-12 36-10 16 7 22 33 0 19-22 33-16 7-36-10-10-12Z" fill={SUN} {...line} />],
+  hr: ["coral", <g key="m"><Bubble x={-8} y={-10} w={64} h={42} /><Bubble flip x={18} y={16} w={46} h={32}><path d="M-10 0H10" {...line} /></Bubble></g>],
+};
+/** The tool of a role, for a card of a real person. Never a drawn face there: it would not look like them. */
+export function RoleMark({ role, className }: { role: string; className?: string }) {
+  const [bg, body] = MARKS[role === "senior_editor" ? "editor" : role] ?? MARKS.writer;
+  return <svg viewBox="-156 -50 312 100" preserveAspectRatio="xMidYMid slice" aria-hidden className={`block w-full ${className ?? ""}`}><rect x="-300" y="-200" width="600" height="400" fill={BACK[bg]} />{body}</svg>;
+}
