@@ -409,4 +409,98 @@ begin
   assert jsonb_array_length(views_data()->'folders') = 0;
 end $$;
 reset role;
+\i supabase/migrations/0019_posts.sql
+set role authenticated;
+do $$
+declare d jsonb; w uuid := (select id from members where role = 'writer' limit 1); e uuid := (select id from members where role = 'editor' limit 1);
+begin
+  perform save_views('k1', current_date, null, '[{"source":"IG","post_id":"c","title":"Carousel","url":"https://instagram.com/p/c","day":"2026-12-02","kind":"Carousel","views":null,"likes":40,"comments":7}]');
+  perform save_views('k1', current_date, null, '[{"source":"IG","post_id":"c","title":"Carousel","url":"https://instagram.com/p/c","day":"2026-12-02","kind":"Carousel"},
+    {"source":"YT","post_id":"a","title":"One","url":"https://youtu.be/a","day":"2026-12-01","kind":"Short"}]'); -- a reading without counts
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000004', false); -- not on the team
+  perform pg_temp.fails($q$select posts_data()$q$, 'not a member');
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000002', false); -- the writer
+  perform pg_temp.fails(format($q$select set_credits('IG', 'c', '{"writer":"%s"}')$q$, w), 'Only the PM or a co-founder');
+  perform pg_temp.fails($q$select views_data()$q$, 'Only the PM or a co-founder');
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false); -- the PM
+  perform pg_temp.fails($q$select set_credits('IG', 'c', '{"writer":"00000000-0000-0000-0000-0000000000ff"}')$q$, 'Person not found');
+  perform set_credits('IG', 'c', jsonb_build_object('writer', w, 'designer', e));
+  perform set_credits('IG', 'c', jsonb_build_object('writer', e, 'designer', ''));
+  assert jsonb_array_length(views_data()->'posts') = 1, 'the Views page gets only posts with a view count';
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000002', false); -- a member sees posts and people, not totals
+  d := posts_data();
+  assert jsonb_array_length(d->'posts') = 2 and not d ? 'totals';
+  assert (select (x->>'likes')::int = 40 and (x->>'comments')::int = 7 from jsonb_array_elements(d->'posts') x where x->>'post_id' = 'c'), 'likes are kept';
+  assert (select (x->>'views')::int = 80 and x->>'kind' = 'Short' from jsonb_array_elements(d->'posts') x where x->>'post_id' = 'a'), 'an empty reading keeps the last count';
+  assert jsonb_array_length(d->'credits') = 1 and (d->'credits'->0->>'member_id')::uuid = e, 'credits are replaced, an empty job is cleared';
+end $$;
+reset role;
+\i supabase/migrations/0020_onboarding.sql
+set role authenticated;
+do $$
+declare t uuid; n int;
+begin
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000004', false);
+  perform pg_temp.fails($q$select guide_step('editor', 'job', 0)$q$, 'not a member');
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000003', false); -- the editor
+  perform guide_step('editor', 'job', 2);
+  perform guide_step('editor', 'job', 0);
+  assert (select misses from guide_steps where module = 'job') = 2, 'the first try counts';
+  perform pg_temp.fails($q$select submit_test('editor', 'drive.google.com/x', '')$q$, 'must start with https://');
+  perform submit_test('editor', 'https://drive.google.com/x', '');
+  perform pg_temp.fails($q$select submit_test('editor', 'https://drive.google.com/y', '')$q$, 'already waiting');
+  select id into t from guide_tests;
+  perform pg_temp.fails(format('select review_test(%L, true, null)', t), 'Only the PM or a co-founder');
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000002', false); -- the writer sees none of it
+  select count(*) into n from guide_steps; assert n = 0;
+  select count(*) into n from guide_tests; assert n = 0;
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false); -- the PM sees all of it
+  select count(*) into n from guide_steps; assert n = 1;
+  perform pg_temp.fails(format('select review_test(%L, false, %L)', t, ' '), 'Write what to fix');
+  perform review_test(t, false, 'Audio is low');
+  perform pg_temp.fails(format('select review_test(%L, true, null)', t), 'already reviewed');
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000003', false);
+  perform submit_test('editor', 'https://drive.google.com/y', 'fixed');
+  assert (select count(*) from guide_tests where status = 'sent') = 1;
+end $$;
+reset role;
+\i supabase/migrations/0021_hiring.sql
+set role authenticated;
+do $$
+declare j uuid; c uuid; n int; o uuid;
+begin
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000003', false); -- the editor
+  perform pg_temp.fails($q$select save_job(null, '{"title":"Editor"}')$q$, 'Only the PM or a co-founder');
+  perform pg_temp.fails($q$select hire_admin()$q$, 'permission denied');
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false); -- the PM
+  perform pg_temp.fails($q$select save_job(null, '{"title":" "}')$q$, 'needs a title');
+  j := save_job(null, '{"title":"Video editor","priority":"high","target":"2026-12-31"}');
+  perform save_job(j, '{"title":"Video editor","team":"Edit","priority":"high","status":"open","target":""}');
+  assert (select team = 'Edit' and target is null and kind = 'full_time' from hire_jobs where id = j);
+  assert add_people(j, '[{"name":"A","email":"a@x.in","cv_url":"https://x.in/cv"},{"name":"B"},{"name":"A again","email":"A@x.in"}]') = 2, 'the same email is taken once';
+  perform pg_temp.fails(format($q$select add_people(%L, '[{"name":"C","cv_url":"javascript:alert(1)"}]')$q$, j), 'must start with https://');
+  perform pg_temp.fails(format($q$select add_people(%L, '[{"name":""}]')$q$, j), 'needs a name');
+  select id into c from hire_people where name = 'B';
+  perform pg_temp.fails(format($q$select update_person(%L, '{"name":"B","email":"a@x.in"}')$q$, c), 'has that email');
+  perform update_person(c, '{"name":"B","rating":"4","phone":"1"}');
+  perform pg_temp.fails(format($q$select move_person(%L, 'boss')$q$, c), 'Pick a stage');
+  perform move_person(c, 'interview');
+  perform move_person(c, 'interview'); -- twice is one move
+  assert (select count(*) from hire_moves) = 1 and (select stage from hire_people where id = c) = 'interview';
+  perform pg_temp.fails(format($q$select add_interview(%L, now(), null, 'meet.google.com/x')$q$, c), 'must start with https://');
+  perform add_interview(c, now() + interval '1 day', null, 'https://meet.google.com/x');
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000003', false); -- the editor reads nothing, in any table
+  select count(*) into n from hire_jobs; assert n = 0, 'jobs are private';
+  select count(*) into n from hire_people; assert n = 0, 'candidates are private';
+  select count(*) into n from hire_moves; assert n = 0;
+  select count(*) into n from hire_interviews; assert n = 0;
+  perform pg_temp.fails(format('select move_person(%L, %L)', c, 'hired'), 'Only the PM or a co-founder');
+  perform pg_temp.fails(format('select delete_person(%L)', c), 'Only the PM or a co-founder');
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false);
+  perform delete_interview((select id from hire_interviews));
+  perform delete_person(c);
+  perform delete_job(j);
+  assert (select count(*) from hire_people) = 0;
+end $$;
+reset role;
 select 'ALL GATE TESTS PASSED' as result;
