@@ -2,7 +2,7 @@ import { Go } from "../go";
 import { session, today, admin } from "@/lib/supabase";
 import { addIdea, deleteIdea, planIdea } from "../actions";
 import { Art } from "../guide/art";
-import { Alert, Head, Shell } from "../ui";
+import { Linked, Alert, Head, Shell } from "../ui";
 
 type Idea = { id: string; kind: "long" | "short"; title: string; note: string | null; created_by: string | null };
 
@@ -34,8 +34,8 @@ export default async function Ideas({ searchParams }: PageProps<"/ideas">) {
       <ul className="mt-4 space-y-3">
         {list.map((i) => (
           <li key={i.id} className="card">
-            <p className="font-bold">{i.title} <span className="chip ml-1 bg-slate-100 text-slate-700">{i.kind === "long" ? "Long video" : "Short"}</span></p>
-            {i.note && <p className="muted mt-1 break-words">{i.note}</p>}
+            <p className="font-bold [overflow-wrap:anywhere]"><Linked text={i.title} /> <span className="chip ml-1 bg-slate-100 text-slate-700">{i.kind === "long" ? "Long video" : "Short"}</span></p>
+            {i.note && <p className="muted mt-1 break-words"><Linked text={i.note} /></p>}
             <div className="mt-3 flex flex-wrap items-end gap-3">
               {canPlan && (
                 <form action={planIdea} className="flex flex-wrap items-end gap-2">

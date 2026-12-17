@@ -36,7 +36,7 @@ async function Bell() {
         {n.length ? (
           <>
             <ul className="mt-3 space-y-2">
-              {n.map((x) => <li key={x.id} className="rounded-2xl bg-slate-50 px-3 py-2.5">{x.video_id ? <Link className="font-semibold underline" href={`/videos/${x.video_id}`}>{x.body}</Link> : x.body}</li>)}
+              {n.map((x) => <li key={x.id} className="rounded-2xl bg-slate-50 px-3 py-2.5">{x.video_id ? <Link className="font-semibold underline" href={`/videos/${x.video_id}`}>{x.body}</Link> : <Linked text={x.body} />}</li>)}
             </ul>
             <form action={markRead} className="mt-4"><Go className="btn-plain w-full">Mark all read</Go></form>
           </>

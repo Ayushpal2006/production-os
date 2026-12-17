@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { guides } from "@/lib/guide";
 import { submitTest } from "../../actions";
 import { Go } from "../../go";
-import { Alert, Shell } from "../../ui";
+import { Linked, Alert, Shell } from "../../ui";
 import { Art } from "../art";
 import { Icon } from "../line-icon";
 import { lastWork, load, progress } from "../load";
@@ -32,7 +32,7 @@ export default async function FirstWork({ searchParams }: PageProps<"/guide/firs
           <section className={`card mt-6 ${{ sent: "border-amber-300 bg-amber-50", passed: "border-emerald-300 bg-emerald-50", again: "border-orange-300 bg-orange-50" }[work.status]}`}>
             <h2>{{ sent: "Waiting for review", passed: "Passed. Well done", again: "Needs a fix" }[work.status]}</h2>
             <p className="mt-2 text-sm">{{ sent: "The project manager has your work. You get a notification when it is reviewed.", passed: "Your first real work is good. The modules stay open whenever you want to look something up.", again: "Fix what the note says, go through the checklist again and send it." }[work.status]}</p>
-            {work.feedback && <p className="mt-3 rounded-2xl bg-white px-4 py-3 text-sm whitespace-pre-line"><b>Feedback:</b> {work.feedback}</p>}
+            {work.feedback && <p className="mt-3 rounded-2xl bg-white px-4 py-3 text-sm whitespace-pre-line"><b>Feedback:</b> <Linked text={work.feedback} /></p>}
             <p className="mt-3 text-sm">{sent}</p>
           </section>
         )}

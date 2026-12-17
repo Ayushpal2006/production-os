@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { daysAgo, session, today, type Member, type Stage, admin } from "@/lib/supabase";
 import { Art } from "../guide/art";
-import { Head, Shell, shortDate, why } from "../ui";
+import { Linked, Head, Shell, shortDate, why } from "../ui";
 
 export default async function Rejections() {
   const { sb, me } = await session();
@@ -44,7 +44,7 @@ export default async function Rejections() {
             <Link href={`/videos/${r.video_id}`} className="font-semibold underline">
               {video.get(r.video_id)?.code} {video.get(r.video_id)?.title}
             </Link>
-            <p className="mt-1">{r.issue} {r.ref && <span className="text-slate-600">({r.ref})</span>}</p>
+            <p className="mt-1"><Linked text={r.issue} /> {r.ref && <span className="text-slate-600">(<Linked text={r.ref} />)</span>}</p>
             <p className="mt-1 text-slate-600">
               {why(r.class)} · made at {stage.get(r.origin_stage)?.name} by {name(r.person_id)} · found at {stage.get(r.found_stage)?.name}
               {escaped(r) && <strong className="text-red-700"> · escaped a gate</strong>} ·{" "}

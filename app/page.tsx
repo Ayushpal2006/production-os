@@ -6,7 +6,7 @@ import { Done } from "./done";
 import { Tour } from "./tour";
 import { forToday } from "@/lib/score";
 import { Art } from "./guide/art";
-import { Alert, Head, Shell, Tell, VideoCard, leaveNote, roleName, shortDate } from "./ui";
+import { Linked, Alert, Head, Shell, Tell, VideoCard, leaveNote, roleName, shortDate } from "./ui";
 
 export default async function MyWork({ searchParams }: PageProps<"/">) {
   const { error, tour } = await searchParams;
@@ -43,7 +43,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
   const TaskRow = ({ t, who }: { t: Task; who: string }) => (
     <li className="card flex items-center gap-3 p-3 has-data-gone:hidden">
       <div className="min-w-0 flex-1">
-        <p className="font-semibold leading-snug">{t.title}</p>
+        <p className="font-semibold leading-snug [overflow-wrap:anywhere]"><Linked text={t.title} /></p>
         <p className="mt-1 flex flex-wrap items-center gap-1.5">
           {t.urgent && <span className="chip bg-red-600 text-white">Urgent</span>}
           {t.due && <span className={`chip ${t.due < today() ? "bg-red-100 text-red-800" : "bg-slate-100 text-slate-700"}`}>{t.due < today() ? "Late, was due" : "Due"} {shortDate(t.due)}</span>}
@@ -106,7 +106,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
           </div>
           <ul className="mt-2 space-y-1.5 text-sm">
             {nt.data.map((n) => (
-              <li key={n.id}>{n.video_id ? <Link className="underline" href={`/videos/${n.video_id}`}>{n.body}</Link> : n.body}</li>
+              <li key={n.id}>{n.video_id ? <Link className="underline" href={`/videos/${n.video_id}`}>{n.body}</Link> : <Linked text={n.body} />}</li>
             ))}
           </ul>
         </section>

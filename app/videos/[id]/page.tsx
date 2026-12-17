@@ -5,7 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { holderName, holds, session, stepDue, today, when, type Member, type Stage, type Video, admin } from "@/lib/supabase";
 import { advance, deleteVideo, reject, savePlan, saveWork, setUrgent } from "../../actions";
-import { Alert, People, Shell, StageArt, Tell, classes, roleName, shortDate } from "../../ui";
+import { Linked, Alert, People, Shell, StageArt, Tell, classes, roleName, shortDate } from "../../ui";
 
 const links = [["script_url", "Script"], ["footage_url", "Raw footage"], ["review_url", "Edit for review"], ["live_url", "YouTube link (unlisted or scheduled until approved)"], ["thumbnail_url", "Thumbnail"]] as const;
 const fieldName: Record<string, string> = {
@@ -89,8 +89,8 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
           {openFixes.map((r) => (
             <section key={r.id} className="card border-orange-300 bg-orange-50">
               <h2 className="text-orange-900">Sent back: fix this by {shortDate(r.deadline)}</h2>
-              <p className="mt-2 font-semibold">{r.issue} {r.ref && <span className="font-normal text-slate-600">({r.ref})</span>}</p>
-              {r.expected_fix !== r.issue && <p className="mt-1 text-sm">What is expected: {r.expected_fix}</p>}
+              <p className="mt-2 font-semibold"><Linked text={r.issue} /> {r.ref && <span className="font-normal text-slate-600">(<Linked text={r.ref} />)</span>}</p>
+              {r.expected_fix !== r.issue && <p className="mt-1 text-sm">What is expected: <Linked text={r.expected_fix} /></p>}
             </section>
           ))}
 
@@ -177,8 +177,8 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
               <ul className="mt-2 space-y-2">
                 {rj.data.map((r) => (
                   <li key={r.id} className="card text-sm">
-                    <p className="font-semibold">{r.issue} {r.ref && <span className="font-normal text-slate-600">({r.ref})</span>}</p>
-                    {r.expected_fix !== r.issue && <p className="mt-1 text-slate-700">Fix: {r.expected_fix}</p>}
+                    <p className="font-semibold"><Linked text={r.issue} /> {r.ref && <span className="font-normal text-slate-600">(<Linked text={r.ref} />)</span>}</p>
+                    {r.expected_fix !== r.issue && <p className="mt-1 text-slate-700">Fix: <Linked text={r.expected_fix} /></p>}
                     <p className="mt-1 text-slate-500">
                       {classes.find(([c]) => c === r.class)?.[1]} · made at {stageName(r.origin_stage)} by {name(r.person_id)} · found at {stageName(r.found_stage)} ·{" "}
                       {r.fixed_at ? `fixed ${when(r.fixed_at)}` : `fix by ${shortDate(r.deadline)}`}
@@ -242,7 +242,7 @@ export default async function VideoPage({ params, searchParams }: PageProps<"/vi
               {(ev.data ?? []).map((e) => (
                 <li key={e.id}>
                   <span className="block text-xs text-slate-500">{when(e.at)} · {name(e.actor_id)}</span>
-                  {e.kind === "create" ? "Added the video" : e.kind === "date_move" ? `Moved the date: ${e.note}`
+                  {e.kind === "create" ? "Added the video" : e.kind === "date_move" ? <>Moved the date: <Linked text={e.note ?? ""} /></>
                     : `${e.kind === "reject" ? "Sent back" : "Moved"} ${stageName(e.from_stage)} → ${stageName(e.to_stage)}`}
                 </li>
               ))}

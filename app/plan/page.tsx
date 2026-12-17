@@ -4,7 +4,7 @@ import { dueDate } from "@/lib/score";
 import { admin, session, today, type Member, type Role, type Task } from "@/lib/supabase";
 import { addPlan, deleteRoutine, dropPlanItem, saveRoutine, sendPlan, setPlanItem } from "../actions";
 import { Go } from "../go";
-import { Alert, Face, Head, RoleChip, Shell, Tell, roleName, shortDate } from "../ui";
+import { Linked, Alert, Face, Head, RoleChip, Shell, Tell, roleName, shortDate } from "../ui";
 
 type Item = { id: string; title: string; member_id: string | null; urgent: boolean; status: "draft" | "sent" };
 type Routine = { id: string; title: string; member_id: string | null; role: Role | null; days: number[] };
@@ -189,7 +189,7 @@ export default async function Plan({ searchParams }: PageProps<"/plan">) {
                   {of(sent, m.id).map((i) => (
                     <li key={i.id} className="flex items-start gap-2">
                       <span className={`chip shrink-0 ${isDone(i) ? "bg-emerald-100 text-emerald-900" : "bg-slate-100 text-slate-700"}`}>{isDone(i) ? "Done" : "Not done"}</span>
-                      <span className="min-w-0 pt-0.5 [overflow-wrap:anywhere]">{i.title}{i.urgent && <b className="text-red-700"> Urgent</b>}</span>
+                      <span className="min-w-0 pt-0.5 [overflow-wrap:anywhere]"><Linked text={i.title} />{i.urgent && <b className="text-red-700"> Urgent</b>}</span>
                     </li>
                   ))}
                 </ul>

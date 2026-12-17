@@ -4,7 +4,7 @@ import { guideFor, guides, type GuideRole } from "@/lib/guide";
 import { hirer, session, when, type Member } from "@/lib/supabase";
 import { reviewTest } from "../../actions";
 import { Go } from "../../go";
-import { Alert, RoleChip, Shell } from "../../ui";
+import { Linked, Alert, RoleChip, Shell } from "../../ui";
 import { Icon } from "../line-icon";
 
 type Step = { member_id: string; guide: GuideRole; module: string; misses: number };
@@ -39,7 +39,7 @@ export default async function Review({ searchParams }: PageProps<"/guide/review"
             <p className="text-base font-bold">{name(w.member_id)}</p>
             <p className="muted">{guides[w.guide].title}, sent {when(w.created_at)}</p>
             <p className="mt-3">{link(w)}</p>
-            {w.note && <p className="mt-2 whitespace-pre-line">{w.note}</p>}
+            {w.note && <p className="mt-2 whitespace-pre-line"><Linked text={w.note} /></p>}
             <details className="mt-3"><summary className="cursor-pointer font-semibold">What to check</summary><ul className="mt-2 list-disc space-y-1 pl-5">{guides[w.guide].work.checklist.map((t) => <li key={t}>{t}</li>)}</ul></details>
             <form action={reviewTest} className="mt-4">
               <input type="hidden" name="id" value={w.id} />
@@ -58,7 +58,7 @@ export default async function Review({ searchParams }: PageProps<"/guide/review"
         <details className="card mt-4 text-sm">
           <summary className="cursor-pointer font-bold">Already reviewed ({reviewed.length})</summary>
           <ul className="mt-3 space-y-3">
-            {reviewed.map((w) => <li key={w.id}><b>{name(w.member_id)}</b> <span className={`chip ${w.status === "passed" ? "bg-emerald-100 text-emerald-800" : "bg-orange-100 text-orange-900"}`}>{w.status === "passed" ? "Passed" : "Asked for a fix"}</span><br />{link(w)}{w.feedback && <span className="mt-1 block whitespace-pre-line text-slate-600">{w.feedback}</span>}</li>)}
+            {reviewed.map((w) => <li key={w.id}><b>{name(w.member_id)}</b> <span className={`chip ${w.status === "passed" ? "bg-emerald-100 text-emerald-800" : "bg-orange-100 text-orange-900"}`}>{w.status === "passed" ? "Passed" : "Asked for a fix"}</span><br />{link(w)}{w.feedback && <span className="mt-1 block whitespace-pre-line text-slate-600"><Linked text={w.feedback} /></span>}</li>)}
           </ul>
         </details>
       )}
