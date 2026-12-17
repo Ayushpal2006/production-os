@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { markRead, setLeave, signOut } from "./actions";
+import { Fast } from "./fast";
 import { Go } from "./go";
 import { Art } from "./guide/art";
 import { Nav } from "./nav";
@@ -111,7 +112,7 @@ export function Tell({ who = "them", phone = true }: { who?: string; phone?: boo
 /** One video as a card: used on My work and on the board. */
 export function VideoCard({ v, stage, holder, late, sentBack, due }: { v: Video; stage?: Stage; holder: string; late: boolean; sentBack: boolean; due?: string | null }) {
   return (
-    <Link href={`/videos/${v.id}`} className="card flex items-start gap-3 p-3 hover:border-indigo-400">
+    <Fast href={`/videos/${v.id}`} className="card flex items-start gap-3 p-3 hover:border-indigo-400">
       {stage && <span className="w-24 shrink-0"><StageArt s={stage} className="aspect-square rounded-2xl" /></span>}
       <span className="block min-w-0 flex-1">
         <span className="block font-semibold leading-snug">{v.title}</span>
@@ -124,7 +125,7 @@ export function VideoCard({ v, stage, holder, late, sentBack, due }: { v: Video;
           {sentBack && <span className="chip bg-orange-100 text-orange-900">Sent back</span>}
         </span>
       </span>
-    </Link>
+    </Fast>
   );
 }
 

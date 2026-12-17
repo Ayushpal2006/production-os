@@ -366,27 +366,27 @@ export async function reviewTest(f: FormData) {
 }
 
 /** Hiring forms may say which hiring page they sit on (`back`). Without it: the page of the role, or the first page. */
-const hireBack = (job: string, back = "") => (/^\/hiring(\/[\w-]+)?(\?[\w=&-]*)?$/.test(back) ? back : /^[0-9a-f-]{36}$/.test(job) ? `/hiring/${job}` : "/hiring");
+const hireBack = (job: string, back = "") => (/^\/hiring(\/[\w-]+)?(\?[\w=&%+.*-]*)?$/.test(back) ? back : /^[0-9a-f-]{36}$/.test(job) ? `/hiring/${job}` : "/hiring");
 const hireBackOf = (f: FormData) => hireBack(str(f, "job"), str(f, "back"));
 /** Replaces the green banner of the save just made. */
 const banner = async (text: string) => (await cookies()).set("tsb_ok", `${Date.now()}|${text}`, { maxAge: 10, path: "/" });
 const fields = (f: FormData, keys: string[]) => Object.fromEntries(keys.map((k) => [k, str(f, k)]));
-const PERSON = ["name", "email", "phone", "cv_url", "work_url", "source", "note"];
+const PERSON = ["name", "email", "phone", "cv_url", "work_url", "source", "referred_by", "contacted_by", "note"];
 
 export async function saveJob(f: FormData) {
-  const id = await run(hireBack(str(f, "id")), "save_job", { p_id: idOrNull(f, "id"), p: fields(f, ["title", "team", "kind", "priority", "status", "target", "note"]) });
-  redirect(`/hiring/${id}`);
+  await run(str(f, "id") ? hireBack(str(f, "id")) : "/hiring/more", "save_job", { p_id: idOrNull(f, "id"), p: fields(f, ["title", "team", "kind", "priority", "status", "target", "note"]) });
+  redirect("/hiring/more");
 }
 
 export async function deleteJob(f: FormData) {
   await run(hireBack(str(f, "id")), "delete_job", { p_id: str(f, "id") });
-  redirect("/hiring");
+  redirect("/hiring/more");
 }
 
 export async function addPerson(f: FormData) {
   const back = hireBackOf(f);
   const n = await run(back, "add_people", { p_job: str(f, "job"), p_rows: [fields(f, PERSON)], p_stage: str(f, "stage") || "applied", p_bank: idOrNull(f, "bank") });
-  if (!n) redirect(`${back}?error=${encodeURIComponent("Someone with that email is already on this role")}`);
+  if (!n) redirect(`${back}${back.includes("?") ? "&" : "?"}error=${encodeURIComponent("Someone with that email is already on this role")}`);
   redirect(back);
 }
 
@@ -394,8 +394,8 @@ export async function addPerson(f: FormData) {
 export async function pastePeople(f: FormData) {
   const back = hireBackOf(f);
   const { rows, error } = parseSheet(String(f.get("rows") ?? ""));
-  if (error) redirect(`${back}?error=${encodeURIComponent(error)}`);
-  const n = Number(await run(back, "add_people", { p_job: str(f, "job"), p_rows: rows, p_stage: str(f, "stage") || "applied", p_bank: idOrNull(f, "bank") }));
+  if (error) redirect(`${back}${back.includes("?") ? "&" : "?"}error=${encodeURIComponent(error)}`);
+  const n = Number(await run(back, "add_people", { p_job: str(f, "job"), p_rows: rows.map((r) => ({ ...r, source: r.source || str(f, "source") })), p_stage: str(f, "stage") || "applied", p_bank: idOrNull(f, "bank") }));
   await banner(`${n} added${rows.length > n ? `, ${rows.length - n} already here` : ""}`);
   redirect(back);
 }

@@ -1,7 +1,8 @@
 import { Go } from "./go";
 import Link from "next/link";
 import { holderName, holds, onLeave, personField, pipeline, session, today, type Task, admin, hirer } from "@/lib/supabase";
-import { addTask, doneTask, giveTo, markRead } from "./actions";
+import { addTask, giveTo, markRead } from "./actions";
+import { Done } from "./done";
 import { Tour } from "./tour";
 import { forToday } from "@/lib/score";
 import { Art } from "./guide/art";
@@ -40,7 +41,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
     return !p.live(v) && h.length > 0 && h.every(onLeave);
   });
   const TaskRow = ({ t, who }: { t: Task; who: string }) => (
-    <li className="card flex items-center gap-3 p-3">
+    <li className="card flex items-center gap-3 p-3 has-data-gone:hidden">
       <div className="min-w-0 flex-1">
         <p className="font-semibold leading-snug">{t.title}</p>
         <p className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -50,7 +51,7 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
         </p>
       </div>
       {(boss || t.member_id === me.id || t.created_by === me.id) && (
-        <form action={doneTask}><input type="hidden" name="id" value={t.id} /><Go className="btn-plain min-h-10 px-4 py-2 text-sm">Done</Go></form>
+        <Done id={t.id} />
       )}
     </li>
   );

@@ -19,7 +19,7 @@ export function Nav({ bar }: { bar?: boolean }) {
   if (!bar) return (
     <div className="hidden gap-1 sm:flex">
       {[...links, ["/leaderboard", "Leaderboard"] as const].map(([href, label]) => (
-        <Link key={href} href={href} data-tour={`nav-${href}`} aria-current={on(href) ? "page" : undefined}
+        <Link key={href} href={href} prefetch data-tour={`nav-${href}`} aria-current={on(href) ? "page" : undefined}
           className={`rounded-full px-4 py-2 text-sm font-bold transition-colors ${on(href) ? "bg-indigo-100 text-indigo-800" : "text-slate-600 hover:bg-slate-100"}`}>
           {label}
         </Link>
@@ -29,7 +29,7 @@ export function Nav({ bar }: { bar?: boolean }) {
   return (
     <nav aria-label="Tabs" className="glass fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-slate-200 pb-[env(safe-area-inset-bottom)] sm:hidden">
       {links.map(([href, label, icon]) => (
-        <Link key={href} href={href} data-tour={`nav-${href}`} aria-current={on(href) ? "page" : undefined}
+        <Link key={href} href={href} prefetch data-tour={`nav-${href}`} aria-current={on(href) ? "page" : undefined}
           className={`flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-semibold transition-transform active:scale-90 ${on(href) ? "text-indigo-700" : "text-slate-500"}`}>
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth={on(href) ? 2.2 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>{icon}</svg>
           {label}

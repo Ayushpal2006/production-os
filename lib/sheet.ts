@@ -1,5 +1,5 @@
 // Candidates pasted from a Google Sheet. Pure: also run by `node --test lib/sheet.test.mjs`.
-export type SheetRow = { name: string; email: string; phone: string; cv_url: string; work_url: string; source: string; note: string };
+export type SheetRow = { name: string; email: string; phone: string; cv_url: string; work_url: string; source: string; referred_by: string; contacted_by: string; note: string };
 
 /** Cells of copied sheet rows. A cell with a line break inside arrives in double quotes. */
 function cells(text: string): string[][] {
@@ -22,6 +22,7 @@ function cells(text: string): string[][] {
 
 // The first heading that fits wins, so "Portfolio link" is work and "Resume link" is the CV.
 const heads: [keyof SheetRow, RegExp][] = [
+  ["referred_by", /referr|reference|came through/i], ["contacted_by", /(contacted|called|reached out) by|reached out/i],
   ["email", /e-?mail/i], ["phone", /phone|mobile|whats\s?app|contact (no|num)/i], ["cv_url", /\bcv\b|resume|résumé/i],
   ["work_url", /portfolio|work (link|sample)|showreel|reel|drive/i], ["source", /source|hear about|found us/i], ["name", /name/i],
 ];
@@ -42,7 +43,7 @@ export function parseSheet(text: string): { rows: SheetRow[]; error?: string } {
   });
   if (!used.has("name")) return { rows: [], error: "No Name column found. Copy the heading row too" };
   const rows = body.map((r) => {
-    const out: SheetRow = { name: "", email: "", phone: "", cv_url: "", work_url: "", source: "", note: "" };
+    const out: SheetRow = { name: "", email: "", phone: "", cv_url: "", work_url: "", source: "", referred_by: "", contacted_by: "", note: "" };
     const extra: string[] = [];
     top.forEach((h, i) => {
       const v = r[i] ?? "", k = cols[i];

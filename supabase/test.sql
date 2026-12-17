@@ -673,12 +673,20 @@ reset role;
 \i supabase/migrations/0027_hiring_links.sql
 set role authenticated;
 do $$
+declare j uuid; z uuid;
 begin
   perform set_config('test.uid', '00000000-0000-0000-0000-000000000007', false); -- HR
   perform delete_bank(save_bank(null, '{"kind":"link","title":"Form","url":"https://x.in/form"}'));
   perform pg_temp.fails($q$select save_bank(null, '{"kind":"link","title":"Form"}')$q$, 'Put in the link');
   perform pg_temp.fails($q$select save_bank(null, '{"kind":"link","title":"Form","url":"javascript:alert(1)"}')$q$, 'must start with https://');
   perform pg_temp.fails($q$select save_bank(null, '{"kind":"other","title":"Form"}')$q$, 'Pick assignment, question or link');
+  -- where a candidate came from
+  j := save_job(null, '{"title":"Origin test","kind":"full_time","priority":"medium","status":"open"}');
+  assert add_people(j, '[{"name":"Z","source":"Naukri.com","referred_by":" Kiran ","contacted_by":"Meena"}]') = 1;
+  select id into z from hire_people where job_id = j;
+  assert (select source = 'Naukri.com' and referred_by = 'Kiran' and contacted_by = 'Meena' from hire_people where id = z);
+  perform update_person(z, '{"name":"Z","referred_by":"","contacted_by":"Asha"}');
+  assert (select referred_by is null and contacted_by = 'Asha' from hire_people where id = z);
   perform set_config('test.uid', '00000000-0000-0000-0000-000000000002', false); -- a writer
   perform pg_temp.fails($q$select save_bank(null, '{"kind":"link","title":"Form","url":"https://x.in/form"}')$q$, 'can use hiring');
 end $$;

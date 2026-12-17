@@ -41,7 +41,7 @@ export default async function Review({ searchParams }: PageProps<"/hiring/review
   const out = rows.filter(({ t }) => t.status === "sent").sort((a, b) => (a.t.due ?? "9").localeCompare(b.t.due ?? "9") || a.t.sent_at.localeCompare(b.t.sent_at));
   const done = withPerson((rv.data ?? []) as Work[]).slice(0, 30);
   const origin = `${head.get("x-forwarded-proto") ?? "https"}://${head.get("host")}`;
-  const role = (p: Person) => <Link href={`/hiring/${p.job_id}`} className="underline">{titleOf.get(p.job_id)}</Link>;
+  const role = (p: Person) => <Link href={`/hiring?role=${p.job_id}`} className="underline">{titleOf.get(p.job_id)}</Link>;
 
   const Card = ({ t, p }: { t: Work; p: Person }) => {
     const waits = since(t.handed_at ?? t.sent_at);

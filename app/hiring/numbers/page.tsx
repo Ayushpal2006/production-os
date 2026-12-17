@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { all, COLUMNS, daysToHire, funnel, since, sources, upcoming, type Interview, type Job, type Person } from "@/lib/hiring";
+import { all, COLUMNS, daysToHire, funnel, since, sources, stageName, upcoming, type Interview, type Job, type Person } from "@/lib/hiring";
 import { hirer, session, when } from "@/lib/supabase";
 import { Alert } from "../../ui";
 import { caps, JobChips, kinds, Stars, tint } from "../parts";
@@ -55,7 +55,7 @@ export default async function Hiring({ searchParams }: PageProps<"/hiring/number
     const review = waiting.filter((t) => person.get(t.person_id)?.job_id === j.id).length;
     const asked = name(j.created_by);
     return (
-      <Link href={`/hiring/${j.id}`} className="card block min-w-0 hover:border-indigo-400">
+      <Link href={`/hiring?role=${j.id}`} className="card block min-w-0 hover:border-indigo-400">
         <h3 className="font-display text-lg leading-snug font-semibold [overflow-wrap:anywhere]">{j.title}</h3>
         <p className="muted">{kinds[j.kind]}{asked ? ` · asked by ${asked}` : ""} · added {since(j.created_at)}{since(j.created_at) === "today" ? "" : " ago"}</p>
         <JobChips j={j} />
@@ -63,7 +63,7 @@ export default async function Hiring({ searchParams }: PageProps<"/hiring/number
           {COLUMNS.map((s) => { const n = here.filter((p) => p.stage === s).length; return !!n && <span key={s} className={`${tint[s]} brightness-90`} style={{ flexGrow: n }} />; })}
         </div>}
         <p className="mt-3 flex flex-wrap gap-1.5">
-          {COLUMNS.map((s) => { const n = here.filter((p) => p.stage === s).length; return !!n && <span key={s} className={`chip text-slate-800 ${tint[s]}`}>{n} {s}</span>; })}
+          {COLUMNS.map((s) => { const n = here.filter((p) => p.stage === s).length; return !!n && <span key={s} className={`chip text-slate-800 ${tint[s]}`}>{n} {stageName[s]}</span>; })}
           {!here.length && <span className="muted">Nobody has applied yet.</span>}
           {!!review && <span className="chip bg-red-600 text-white">{review} to review</span>}
         </p>
@@ -92,7 +92,7 @@ export default async function Hiring({ searchParams }: PageProps<"/hiring/number
           <h2>Open roles</h2>
           <div className={cols}>
             {open.map((j) => <JobCard key={j.id} j={j} />)}
-            {!open.length && <p className="muted">No open role. Add one on the Board.</p>}
+            {!open.length && <p className="muted">No open role. Add one under More.</p>}
           </div>
           {!!rest.length && (
             <details className="mt-3">
@@ -110,7 +110,7 @@ export default async function Hiring({ searchParams }: PageProps<"/hiring/number
               const who = name(i.with_id);
               return (
                 <li key={i.id} className="flex items-center gap-3 rounded-2xl bg-slate-50 px-3.5 py-2 text-sm">
-                  <Link href={`/hiring/${p.job_id}`} className="group min-w-0 flex-1 py-1">
+                  <Link href={`/hiring?role=${p.job_id}`} className="group min-w-0 flex-1 py-1">
                     <span className={caps}>{when(i.at)}</span>
                     <span className="block truncate font-bold group-hover:underline">{p.name}</span>
                     <span className="muted block truncate">{title.get(p.job_id)}{who ? ` · with ${who}` : ""}</span>
@@ -131,7 +131,7 @@ export default async function Hiring({ searchParams }: PageProps<"/hiring/number
             <ol className="mt-4 space-y-3">
               {funnel(people, moves).map((s) => (
                 <li key={s.stage} className="grid grid-cols-[5.5rem_1fr_2.5rem_3rem] items-center gap-2 text-sm">
-                  <span className="font-semibold capitalize">{s.stage}</span>
+                  <span className="font-semibold">{stageName[s.stage]}</span>
                   <span aria-hidden className="h-3 overflow-hidden rounded-full bg-slate-100"><span className="block h-full rounded-full bg-indigo-400" style={{ width: `${(100 * s.count) / people.length}%` }} /></span>
                   <span className="num text-right text-lg">{s.count}</span>
                   <span className="text-right text-xs font-semibold text-slate-600">{s.share === null ? "" : `${s.share}%`}</span>
@@ -162,8 +162,8 @@ export default async function Hiring({ searchParams }: PageProps<"/hiring/number
           {kept.length ? (
             <Rows items={kept.map((p) => (
               <li key={p.id}>
-                <Link href={`/hiring/${p.job_id}`} className="flex items-center gap-3 rounded-2xl bg-slate-50 px-3.5 py-2.5 text-sm hover:bg-slate-100">
-                  <span className="min-w-0 flex-1"><b className="block truncate">{p.name}</b><span className="muted block truncate">{title.get(p.job_id)} · {p.stage}</span></span>
+                <Link href={`/hiring?role=${p.job_id}`} className="flex items-center gap-3 rounded-2xl bg-slate-50 px-3.5 py-2.5 text-sm hover:bg-slate-100">
+                  <span className="min-w-0 flex-1"><b className="block truncate">{p.name}</b><span className="muted block truncate">{title.get(p.job_id)} · {stageName[p.stage]}</span></span>
                   <Stars n={p.rating} />
                 </Link>
               </li>

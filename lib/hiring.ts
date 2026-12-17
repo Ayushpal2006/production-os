@@ -5,7 +5,7 @@ export type HireStage = (typeof COLUMNS)[number];
 export type Job = { id: string; title: string; team: string | null; kind: string; priority: string; status: "open" | "paused" | "closed"; target: string | null; note: string | null; public: boolean; created_by: string | null; created_at: string };
 export type Person = {
   id: string; job_id: string; name: string; email: string | null; phone: string | null; cv_url: string | null; work_url: string | null;
-  source: string | null; note: string | null; rating: number | null; stage: HireStage; stage_at: string; created_at: string; keep: boolean; member_id: string | null;
+  source: string | null; referred_by: string | null; contacted_by: string | null; note: string | null; rating: number | null; stage: HireStage; stage_at: string; created_at: string; keep: boolean; member_id: string | null;
 };
 export type Interview = { id: string; person_id: string; at: string; with_id: string | null; link: string | null };
 /** Something to reuse: an assignment to send, or a question to ask. `role` is free text, empty for every role. */
@@ -16,6 +16,32 @@ export type Work = {
   status: "sent" | "handed" | "passed" | "failed"; work_url: string | null; work_note: string | null; sent_at: string; handed_at: string | null;
   score: number | null; feedback: string | null; reviewed_at: string | null;
 };
+
+/** The stages in plain words. */
+export const stageName: Record<HireStage, string> = { applied: "Applied", screen: "First check", assignment: "Assignment", interview: "Interview", offer: "Offer", hired: "Hired", rejected: "Not selected" };
+
+/** The places people come from that the forms offer. */
+export const SOURCES = ["Naukri.com", "Google Form", "LinkedIn", "Instagram", "WhatsApp", "Friend or referral", "Apply page"];
+const places: [RegExp, string][] = [[/naukri/i, "Naukri.com"], [/google form/i, "Google Form"], [/linked\s?in/i, "LinkedIn"], [/insta/i, "Instagram"], [/friend|refer/i, "Friend or referral"], [/whats\s?app/i, "WhatsApp"], [/apply page/i, "Apply page"]];
+/** One name for each place, however it was typed. */
+export const sourceOf = (source: string | null) => places.find(([is]) => is.test(source ?? ""))?.[1] ?? (source?.trim() || "Not known");
+
+type Origin = Pick<Person, "source" | "referred_by" | "contacted_by">;
+// The filter's value starts with what it looks at: s = place, t = the person they came through, c = who reached out.
+const origins = (p: Origin) => [["s", sourceOf(p.source)], ["t", p.referred_by?.trim()], ["c", p.contacted_by?.trim()]].flatMap(([k, name]) => (name ? { k, name, value: `${k}:${name.toLowerCase()}` } : []));
+/** What the "Came from" filter offers: only what these people have. */
+export function fromOptions(people: Origin[]) {
+  const seen = new Map(people.flatMap(origins).map((o) => [o.value, o]));
+  return ["s", "t", "c"].map((k) => [...seen.values()].filter((o) => o.k === k).sort((a, b) => a.name.localeCompare(b.name)));
+}
+/** The people who fit every filter in use. */
+export function pick<T extends Origin & Pick<Person, "job_id" | "name" | "email" | "phone">>(people: T[], { role, from, find }: { role?: string; from?: string; find?: string }) {
+  const words = (find ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+  return people.filter((p) => {
+    const text = [p.name, p.email, p.phone, p.referred_by, p.contacted_by].join(" ").toLowerCase();
+    return (!role || p.job_id === role) && (!from || origins(p).some((o) => o.value === from)) && words.every((w) => text.includes(w));
+  });
+}
 
 const step = (stage: string) => PATH.indexOf(stage as (typeof PATH)[number]); // -1 for rejected
 const days = (from: string, to: number) => Math.max(0, (to - Date.parse(from)) / 864e5);
@@ -50,7 +76,7 @@ export function daysToHire(people: Pick<Person, "stage" | "stage_at" | "created_
 export function sources(people: Pick<Person, "source" | "stage">[]) {
   const by = new Map<string, { name: string; count: number; hired: number }>();
   for (const p of people) {
-    const name = p.source?.trim() || "Not known", k = name.toLowerCase();
+    const name = sourceOf(p.source), k = name.toLowerCase();
     const s = by.get(k) ?? { name, count: 0, hired: 0 };
     by.set(k, { ...s, count: s.count + 1, hired: s.hired + Number(p.stage === "hired") });
   }

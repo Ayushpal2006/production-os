@@ -98,14 +98,14 @@ export default async function BankPage({ searchParams }: PageProps<"/hiring/bank
   return (
     <>
       <h1 className="text-3xl sm:text-4xl">Bank</h1>
-      <p className="muted mt-1">To give an assignment to people, open a role&apos;s page and pick it there.</p>
+      <p className="muted mt-1">To give someone an assignment, open them under Candidates.</p>
       <Alert error={typeof error === "string" ? error : undefined} />
       <datalist id="roles">{roles.map((r) => <option key={r} value={r} />)}</datalist>
       <div className="mt-5 grid items-start gap-8 lg:grid-cols-2 2xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         {section("assignment", "Assignments", "Work a candidate does before you meet them.")}
         {section("question", "Interview questions", "Things to ask when you meet them.")}
       </div>
-      <div className="mt-8">{section("link", "Links", "Forms, answers and job descriptions. They also open from the Links button on the board.")}</div>
+      <div className="mt-8">{section("link", "Links", "Forms, answers and job descriptions. They also open from the More page.")}</div>
     </>
   );
 }
