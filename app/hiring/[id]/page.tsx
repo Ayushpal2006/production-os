@@ -1,14 +1,14 @@
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { all, COLUMNS, fits, nextStage, since, whatsapp, type Bank, type HireStage, type Interview, type Job, type Person, type Work } from "@/lib/hiring";
+import { all, COLUMNS, fits, nextStage, since, whatsapp, type Bank, type Interview, type Job, type Person, type Work } from "@/lib/hiring";
 import { admin, hirer, session, today, when, type Role as MemberRole } from "@/lib/supabase";
 import { addInterview, addPerson, deleteInterview, deleteJob, deletePerson, keepPerson, movePerson, onboardPerson, pastePeople, recordWork, sendTest, setJobPublic, updatePerson } from "../../actions";
 import { Go } from "../../go";
-import { Art } from "../../guide/art";
 import { Alert, Face, roleName, shortDate } from "../../ui";
 import { CopyLink } from "../board-copy";
-import { caps, JobChips, JobForm, kinds, Roles, stageArt, Stars, tint } from "../parts";
+import { Drag } from "../drag";
+import { caps, Column, JobForm, Pop, Roles, Stars, strip } from "../parts";
 
 const MAX = 40; // cards a stage shows before "Show more": every card carries its own sheet, so hundreds at once are slow on a phone
 
@@ -246,67 +246,71 @@ export default async function Role({ params, searchParams }: PageProps<"/hiring/
   };
 
   const Card = ({ p }: { p: Person }) => {
-    const next = nextStage(p.stage);
     const w = works.find((x) => x.person_id === p.id); // the newest one
-    const wa = next && w?.status === "sent" && !p.email && chat(p, w);
-    const step = "flex min-h-10 w-full cursor-pointer items-center justify-center rounded-full px-2 text-center text-xs font-bold";
     return (
-      <li className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 text-sm shadow-sm has-[[name=person]:checked]:border-indigo-500 has-[[name=person]:checked]:ring-2 has-[[name=person]:checked]:ring-indigo-100">
-        <div className="flex items-start gap-1">
-          <button type="button" popoverTarget={`p-${p.id}`} className="flex min-h-10 min-w-0 flex-1 cursor-pointer flex-col text-left">
-            <Face name={p.name} className="mb-2 h-11 w-11 text-sm" />
-            <span className="line-clamp-2 leading-snug font-bold [overflow-wrap:anywhere] hover:underline">{p.name}</span>
-            <span className="block text-xs"><Stars n={p.rating} /></span>
-            <span className="block text-xs text-slate-600">{since(p.stage_at) === "today" ? "Since today" : `${since(p.stage_at)} here`}{p.keep ? " · kept" : ""}</span>
-          </button>
-          {/* Belongs to the form under the board. Someone with an open assignment, or at the end of the path, cannot get one. */}
-          {!isOpen(w) && next && <label className="-mt-2 -mr-2 mb-0 grid h-10 w-10 shrink-0 cursor-pointer place-items-center"><input type="checkbox" form="give" name="person" value={p.id} aria-label={`Give ${p.name} an assignment`} className="checked:[counter-increment:picked]" /></label>}
-        </div>
-        {w ? <p className="mt-2"><State w={w} /></p> : p.stage === "assignment" && <p className="mt-2"><span className="chip bg-slate-100 text-slate-700">Nothing given yet</span></p>}
-        {p.member_id && <p className="mt-2"><span className="chip bg-indigo-50 text-indigo-800">On the team</span></p>}
-        <div className="mt-2.5 space-y-1.5">
-          {wa && <a href={wa} target="_blank" rel="noreferrer" aria-label={`Send ${p.name} the assignment link by WhatsApp`} className={`${step} bg-sky-50 text-sky-900 hover:bg-sky-100`}>Send by WhatsApp</a>}
-          {w?.status === "handed" ? <Link href="/hiring/review" aria-label={`Review the work of ${p.name}`} className={`${step} bg-amber-100 text-amber-900 hover:bg-amber-200`}>Review work</Link>
-            : p.stage === "hired" && !p.member_id ? <button type="button" popoverTarget={`p-${p.id}`} aria-label={`Add ${p.name} to the team`} className={`${step} bg-indigo-50 text-indigo-800 hover:bg-indigo-100`}>Add to the team</button>
-            : next && (
-              <form action={movePerson}>
-                {ids(p)}<input type="hidden" name="stage" value={next} />
-                <Go aria-label={`Move ${p.name} to ${next}`} className={`${step} bg-indigo-50 text-indigo-800 hover:bg-indigo-100`}><span className="capitalize">{next}</span>&nbsp;→</Go>
-              </form>
-            )}
+      <li className="min-w-0">
+        {/* The sheet sits outside the part you drag, so its text can be selected. */}
+        <div draggable data-card={p.id} data-from={p.stage} data-open={isOpen(w) || undefined} className="group/card relative cursor-grab rounded-xl border border-slate-200 bg-white p-3 text-sm shadow-xs hover:border-slate-400 active:cursor-grabbing has-[[name=person]:checked]:border-indigo-500">
+          <div className="flex items-center gap-2.5">
+            <Face name={p.name} className="h-8 w-8 text-xs" />
+            <div className="min-w-0 flex-1 pointer-coarse:pr-6">
+              {/* The button covers the whole card. */}
+              <button type="button" popoverTarget={`p-${p.id}`} title={p.name} className="block w-full cursor-[inherit] truncate text-left font-bold after:absolute after:inset-0 after:rounded-xl">{p.name}</button>
+              <p className="text-xs text-slate-500">{p.rating && <span className="mr-1.5 font-bold text-amber-600"><span aria-hidden>★ {p.rating}</span><span className="sr-only">Rated {p.rating} of 5</span></span>}{since(p.stage_at)}{p.keep && " · kept"}</p>
+            </div>
+            {/* Belongs to the form that shows once somebody is ticked. Someone with an open assignment, or at the end of the path, cannot get one. */}
+            {!isOpen(w) && nextStage(p.stage) && <label className="absolute top-2 right-1 z-1 mb-0 grid h-10 w-9 cursor-pointer place-items-center rounded-lg bg-white transition-opacity pointer-fine:opacity-0 group-hover/card:opacity-100 focus-within:opacity-100 has-checked:opacity-100"><input type="checkbox" form="give" name="person" value={p.id} aria-label={`Give ${p.name} an assignment`} className="checked:[counter-increment:picked]" /></label>}
+          </div>
+          {p.member_id ? <p className="mt-2"><span className="chip bg-indigo-50 text-indigo-800">On the team</span></p>
+            : w?.status === "handed" ? <Link href="/hiring/review" draggable={false} aria-label={`Review the work of ${p.name}`} className="chip relative z-1 mt-2 bg-amber-100 text-amber-900 hover:bg-amber-200">Review work →</Link>
+            : w?.status === "sent" && <p className="mt-2"><State w={w} /></p>}
         </div>
         <Sheet p={p} />
       </li>
     );
   };
 
-  const Column = ({ stage }: { stage: HireStage }) => {
-    const here = people.filter((p) => p.stage === stage);
-    return (
-      <section aria-label={stage} className={`w-64 shrink-0 snap-start rounded-3xl p-2 xl:w-auto xl:min-w-0 ${tint[stage]}`}>
-        <Art name={stageArt[stage]} className="h-24 rounded-2xl" />
-        <h3 className={`flex justify-between px-2 pt-2.5 pb-2.5 ${caps} text-slate-700!`}>{stage}<span>{here.length}</span></h3>
-        <ul className="space-y-2">{here.slice(0, max).map((p) => <Card key={p.id} p={p} />)}</ul>
-        {!here.length && <p className="rounded-2xl border border-dashed border-slate-500/40 px-2 py-6 text-center text-xs text-slate-600">Nobody here</p>}
-        {here.length > max && <Link href={`/hiring/${id}?n=${max + MAX}`} scroll={false} className="mt-2 block py-3 text-center text-xs font-bold underline">Show more ({here.length - max} left)</Link>}
-      </section>
-    );
-  };
-
   return (
     <>
-      <Roles jobs={jobs} on={id} />
+      <h1 className="sr-only">{j.title}</h1>
       <Alert error={typeof q.error === "string" ? q.error : undefined} />
-      <h1 className="mt-5 text-3xl [overflow-wrap:anywhere] sm:text-4xl">{j.title}</h1>
-      <p className="muted mt-1">{kinds[j.kind]} · {people.length} {people.length === 1 ? "person" : "people"}</p>
+      <Roles jobs={jobs} on={id}>
+        <button type="button" popoverTarget="role" className="btn-plain min-h-10 px-4 py-2 text-sm">Role settings</button>
+        <button type="button" popoverTarget="add" className="btn min-h-10 px-4 py-2 text-sm">+ Add candidate</button>
+      </Roles>
 
-      <div className="mt-3 grid items-start gap-2 sm:gap-3 lg:grid-cols-3">
-        <details className="card min-w-0 py-3">
-          <summary className={fold}>Add a candidate</summary>
-          <form action={addPerson} className="mt-3 grid gap-3 pb-2 sm:grid-cols-2">{ids()}<StartAt at="new" tests={tests} /><PersonFields /><Go className="btn sm:col-span-2">Add candidate</Go></form>
-        </details>
-        <details className="card min-w-0 py-3">
-          <summary className={fold}>Paste from Google Sheet</summary>
+      <div className="group/board [counter-reset:picked]">
+        <Drag job={id} back={max > MAX ? `/hiring/${id}?n=${max}` : undefined} className={strip}>
+          {COLUMNS.map((s) => {
+            const here = people.filter((p) => p.stage === s);
+            return (
+              <Column key={s} stage={s} count={here.length}>
+                <ul className="space-y-2">{here.slice(0, max).map((p) => <Card key={p.id} p={p} />)}</ul>
+                {here.length > max && <Link href={`/hiring/${id}?n=${max + MAX}`} scroll={false} className="block py-3 text-center text-xs font-bold underline">Show more ({here.length - max} left)</Link>}
+              </Column>
+            );
+          })}
+        </Drag>
+        {/* Shows once somebody is ticked. */}
+        <form id="give" action={sendTest} className="card fixed inset-x-4 bottom-4 z-10 mx-auto hidden max-w-5xl border-indigo-400 shadow-2xl group-has-[[name=person]:checked]/board:block">
+          {ids()}
+          {tests.length ? (
+            <div className="grid grid-cols-2 items-end gap-x-3 gap-y-2 xl:grid-cols-[auto_minmax(0,1fr)_11rem_auto_auto]">
+              <p className="py-3 font-bold after:content-[counter(picked)_'_ticked']"><span className="sr-only">People </span></p>
+              <div className="min-w-0 max-xl:order-1 max-xl:col-span-2"><label htmlFor="give-bank">Assignment</label><select id="give-bank" name="bank" required defaultValue=""><option value="" disabled>Pick one from the bank</option>{tests.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}</select></div>
+              <div className="min-w-0 max-xl:order-1"><label htmlFor="give-due">Due (optional)</label><input id="give-due" name="due" type="date" min={today()} /></div>
+              <label className="mb-0 flex min-h-12 items-center gap-2 font-medium"><input type="checkbox" name="mail" defaultChecked /> Email the link</label>
+              <Go className="btn px-4 max-xl:order-1">Give assignment</Go>
+            </div>
+          ) : <p>The bank has no assignment yet. <Link href="/hiring/bank" className="font-bold underline">Add one in the bank</Link></p>}
+          <p className="mt-2 text-xs text-slate-600">People without an email need their link by WhatsApp. After you give it, open their card to send it.</p>
+        </form>
+      </div>
+
+      <Pop id="add" title="Add candidate">
+          <form action={addPerson} className="mt-4 grid gap-3 pb-2 sm:grid-cols-2">{ids()}<StartAt at="new" tests={tests} /><PersonFields /><Go className="btn sm:col-span-2">Add candidate</Go></form>
+        <details className="mt-3 border-t border-slate-100 pt-2">
+          <summary className={fold}>Or paste many from a Google Sheet</summary>
           <form action={pastePeople} className="mt-3 space-y-3 pb-2">
             {ids()}
             <StartAt at="paste" tests={tests} />
@@ -323,46 +327,9 @@ export default async function Role({ params, searchParams }: PageProps<"/hiring/
             <Go className="btn w-full">Add these people</Go>
           </form>
         </details>
-        <details className="card min-w-0 py-3">
-          <summary className={fold}>Edit role</summary>
-          <JobForm j={j} />
-          <form action={deleteJob} className="mt-4 border-t border-slate-100 pt-3">
-            <input type="hidden" name="id" value={id} />
-            <label className="flex items-start gap-2 font-normal"><input type="checkbox" required className="mt-0.5" /> Delete this role and everyone on it. This cannot be undone. To keep them, set the status to Closed.</label>
-            <Go className="mt-2 min-h-10 w-full py-2 text-sm font-semibold text-red-700">Delete role</Go>
-          </form>
-        </details>
-      </div>
-
-      <section className="group/board mt-6 [counter-reset:picked]">
-        <h2>Candidates</h2>
-        <p className="muted">Best rated first, then the longest waiting. Tap a name to open everything about them. Tick people to give them all the same assignment.</p>
-        {/* Below a wide screen the stages slide sideways inside this strip; the page itself stays still. */}
-        <div className="relative mt-3 flex snap-x items-start gap-2 overflow-x-auto pb-3 max-xl:-mx-4 max-xl:scroll-px-4 max-xl:px-4 max-xl:lg:-mx-8 max-xl:lg:scroll-px-8 max-xl:lg:px-8 xl:grid xl:grid-cols-7">
-          {COLUMNS.map((s) => <Column key={s} stage={s} />)}
-        </div>
-        {/* Shows once somebody is ticked. */}
-        <form id="give" action={sendTest} className="card sticky bottom-3 z-10 mt-3 hidden border-indigo-400 shadow-2xl group-has-[[name=person]:checked]/board:block">
-          {ids()}
-          {tests.length ? (
-            <div className="grid grid-cols-2 items-end gap-x-3 gap-y-2 xl:grid-cols-[auto_minmax(0,1fr)_11rem_auto_auto]">
-              <p className="py-3 font-bold after:content-[counter(picked)_'_ticked']"><span className="sr-only">People </span></p>
-              <div className="min-w-0 max-xl:order-1 max-xl:col-span-2"><label htmlFor="give-bank">Assignment</label><select id="give-bank" name="bank" required defaultValue=""><option value="" disabled>Pick one from the bank</option>{tests.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}</select></div>
-              <div className="min-w-0 max-xl:order-1"><label htmlFor="give-due">Due (optional)</label><input id="give-due" name="due" type="date" min={today()} /></div>
-              <label className="mb-0 flex min-h-12 items-center gap-2 font-medium"><input type="checkbox" name="mail" defaultChecked /> Email the link</label>
-              <Go className="btn px-4 max-xl:order-1">Give assignment</Go>
-            </div>
-          ) : <p>The bank has no assignment yet. <Link href="/hiring/bank" className="font-bold underline">Add one in the bank</Link></p>}
-          <p className="mt-2 text-xs text-slate-600">People without an email need their link by WhatsApp. After you give it, their card has a button for that.</p>
-        </form>
-      </section>
-
-      <section className="card mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
-        <div className="min-w-0">
-          <h2>About this role</h2>
-          <JobChips j={j} />
-          {j.note && <p className="mt-3 max-w-prose text-sm [overflow-wrap:anywhere] whitespace-pre-line">{j.note}</p>}
-        </div>
+      </Pop>
+      <Pop id="role" title="Role settings">
+        <div className="mt-4">
         <div className={`min-w-0 rounded-2xl p-4 ${j.public ? "bg-indigo-50" : "bg-slate-50"}`}>
           <form action={setJobPublic} className="flex items-center justify-between gap-3">
             {ids()}
@@ -373,7 +340,14 @@ export default async function Role({ params, searchParams }: PageProps<"/hiring/
           </form>
           {j.public && <div className="mt-3"><CopyLink url={`${origin}/apply/${id}`} what="apply page" /></div>}
         </div>
-      </section>
+        </div>
+          <JobForm j={j} />
+          <form action={deleteJob} className="mt-4 border-t border-slate-100 pt-3">
+            <input type="hidden" name="id" value={id} />
+            <label className="flex items-start gap-2 font-normal"><input type="checkbox" required className="mt-0.5" /> Delete this role and everyone on it. This cannot be undone. To keep them, set the status to Closed.</label>
+            <Go className="mt-2 min-h-10 w-full py-2 text-sm font-semibold text-red-700">Delete role</Go>
+          </form>
+      </Pop>
     </>
   );
 }
