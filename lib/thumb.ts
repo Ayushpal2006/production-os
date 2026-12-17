@@ -10,6 +10,6 @@ export async function shrink(url: string): Promise<Buffer | null> {
   if (!isInstagramPicture(url)) return null;
   try {
     const r = await fetch(url, { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000) });
-    return r.ok ? await sharp(Buffer.from(await r.arrayBuffer())).resize({ width: 480, withoutEnlargement: true }).webp({ quality: 60 }).toBuffer() : null;
+    return r.ok ? await sharp(Buffer.from(await r.arrayBuffer())).resize({ width: 640, withoutEnlargement: true }).webp({ quality: 72 }).toBuffer() : null;
   } catch { return null; }
 }

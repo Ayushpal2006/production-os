@@ -637,25 +637,35 @@ set role anon;
 select pg_temp.fails($q$select cron_plan('wrong', current_date)$q$, 'Not allowed');
 select cron_plan('k1', (now() at time zone 'Asia/Kolkata')::date);
 reset role;
+-- A stand-in for Supabase's file storage.
+create schema storage; create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects (bucket_id text, name text); alter table storage.objects enable row level security;
+grant usage on schema storage to anon, authenticated; grant insert on storage.objects to anon, authenticated;
 \i supabase/migrations/0026_thumbs.sql
 set role anon;
 do $$
+declare p text;
 begin
   perform pg_temp.fails($q$select need_thumbs('wrong', array['c'])$q$, 'Not allowed');
-  perform pg_temp.fails($q$select save_thumb('wrong', 'c', 'x')$q$, 'Not allowed');
-  perform pg_temp.fails($q$select post_thumb('c')$q$, 'permission denied');
+  perform pg_temp.fails($q$select reserve_thumb('wrong', 'c')$q$, 'Not allowed');
+  perform pg_temp.fails($q$select save_thumb('wrong', 'c')$q$, 'Not allowed');
+  perform pg_temp.fails($q$insert into storage.objects values ('thumbs', 'ig/mine.webp')$q$, 'row-level security');
   assert need_thumbs('k1', array['c', 'p1']) = array['c', 'p1'];
-  perform save_thumb('k1', 'c', 'aGk=');
+  p := reserve_thumb('k1', 'c');
+  insert into storage.objects values ('thumbs', p);
+  perform pg_temp.fails(format($q$insert into storage.objects values ('other', %L)$q$, p), 'row-level security');
+  assert 'c' = any(need_thumbs('k1', array['c'])), 'a reserved picture is not there yet';
+  perform save_thumb('k1', p);
   assert need_thumbs('k1', array['c', 'p1']) = array['p1'], 'a stored picture is not fetched again';
+  perform pg_temp.fails(format($q$insert into storage.objects values ('thumbs', %L)$q$, p), 'row-level security');
 end $$;
 reset role;
 set role authenticated;
 do $$
 begin
   perform set_config('test.uid', '00000000-0000-0000-0000-000000000002', false);
-  assert post_thumb('c') = 'aGk=' and post_thumb('p1') is null;
-  assert (select (x->>'thumb')::boolean from jsonb_array_elements(posts_data()->'posts') x where x->>'post_id' = 'c');
-  assert not (select (x->>'thumb')::boolean from jsonb_array_elements(posts_data()->'posts') x where x->>'post_id' = 'p1');
+  assert (select x->>'thumb' like 'ig/%.webp' from jsonb_array_elements(posts_data()->'posts') x where x->>'post_id' = 'c');
+  assert (select x->>'thumb' is null from jsonb_array_elements(posts_data()->'posts') x where x->>'post_id' = 'p1');
   perform pg_temp.fails('select * from post_thumbs', 'permission denied');
 end $$;
 reset role;

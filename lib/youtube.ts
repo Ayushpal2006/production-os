@@ -23,7 +23,7 @@ export function parseFeed(xml: string): Upload[] {
 export async function uploads(): Promise<Upload[]> {
   const read = async (id: string, page: string) => {
     try {
-      const r = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`, { next: { revalidate: 3600 } });
+      const r = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`, { next: { revalidate: 3600, tags: ["posts"] } });
       return r.ok ? parseFeed(await r.text()).map((u) => (page === MAIN ? u : { ...u, page })) : [];
     } catch { return []; }
   };

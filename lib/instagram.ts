@@ -71,7 +71,8 @@ export function sameTitle(a: string, b: string): boolean {
   return !!x && (x === y || (x.length >= 20 && y.startsWith(x)));
 }
 
-const hourly = { next: { revalidate: 3600 } };
+// Read again after an hour, or at once when a post comes out: readNow() in collect.ts drops everything tagged "posts".
+const hourly = { next: { revalidate: 3600, tags: ["posts"] } };
 
 async function viaToken(key: string): Promise<Upload[] | null> {
   const r = await fetch("https://graph.instagram.com/me/media?fields=id,caption,media_type,media_product_type,permalink,timestamp,media_url,thumbnail_url&limit=50",
@@ -100,6 +101,18 @@ async function viaApify(key: string): Promise<Upload[]> {
   const all = new Map<string, Upload>();
   for (const u of lists.flatMap((l) => (l ? parseApify(l) : []))) all.set(u.id, { ...u, ...all.get(u.id) });
   return [...all.values()];
+}
+
+/** True for a run of our own Apify account that finished in the last quarter of an hour. */
+export async function isFreshRun(id: unknown): Promise<boolean> {
+  const key = process.env.APIFY_TOKEN;
+  if (!key || typeof id !== "string" || !/^[A-Za-z0-9]{10,30}$/.test(id)) return false;
+  try {
+    // The list of our own runs, not the run by its id: Apify can show a run of another account to anyone who knows the id.
+    const r = await fetch("https://api.apify.com/v2/actor-runs?desc=1&limit=10&status=SUCCEEDED", { headers: { Authorization: `Bearer ${key}` }, cache: "no-store" });
+    const runs = r.ok ? ((await r.json()).data?.items ?? []) as { id: string; finishedAt?: string }[] : [];
+    return runs.some((x) => x.id === id && !!x.finishedAt && Date.now() - Date.parse(x.finishedAt) < 15 * 60_000);
+  } catch { return false; }
 }
 
 /** The newest posts, refreshed hourly. Empty when nothing answers; null only when the Meta key is set and refused (expired or removed). */
