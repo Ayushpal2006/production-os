@@ -70,6 +70,8 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
         <Link href="/guide" data-tour="guide" className="btn-plain min-h-10 px-4 py-2 text-sm">Learn your role</Link>
         <Link href="/me" className="btn-plain min-h-10 px-4 py-2 text-sm">My role and numbers</Link>
         <Link href="/ideas" className="btn-plain min-h-10 px-4 py-2 text-sm">Idea bank</Link>
+        <Link href="/leaderboard" className="btn-plain min-h-10 px-4 py-2 text-sm">Leaderboard</Link>
+        {boss && <Link href="/hiring" className="btn-plain min-h-10 px-4 py-2 text-sm">Hiring</Link>}
         {boss && <Link href="/score" className="btn-plain min-h-10 px-4 py-2 text-sm">Scorecard</Link>}
         {boss && <Link href="/views" className="btn-plain min-h-10 px-4 py-2 text-sm">Views</Link>}
       </nav>

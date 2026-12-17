@@ -3,17 +3,18 @@ const CHANNEL = "UCQepwC7BNXg-QLWDmYNtf1g";
 const FEED = `https://www.youtube.com/feeds/videos.xml?channel_id=${CHANNEL}`;
 
 /** One thing already live on an account. `kind` is the label on the card; `day` is the date in India. */
-export type Upload = { id: string; title: string; url: string; day: string; kind: string; on: "YT" | "IG"; views?: number };
+export type Upload = { id: string; title: string; url: string; day: string; kind: string; on: "YT" | "IG"; views?: number; likes?: number; comments?: number };
 
 const text = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&");
 
-/** Reads the feed XML. `day` is the upload date in India. */
+/** Reads the feed XML. `day` is the upload date in India. The feed carries each upload's public view count, so this needs no key. */
 export function parseFeed(xml: string): Upload[] {
   return xml.split("<entry>").slice(1).flatMap((e) => {
     const g = (re: RegExp) => e.match(re)?.[1];
     const id = g(/<yt:videoId>([^<]+)</), title = g(/<title>([^<]*)</), at = g(/<published>([^<]+)</), url = g(/<link rel="alternate" href="([^"]+)"/);
     if (!id || !title || !at || !url) return [];
-    return [{ id, title: text(title), url, day: new Date(at).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), kind: url.includes("/shorts/") ? "Short" : "Long video", on: "YT" as const }];
+    const views = g(/<media:statistics views="(\d+)"/);
+    return [{ ...(views ? { views: Number(views) } : {}), id, title: text(title), url, day: new Date(at).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), kind: url.includes("/shorts/") ? "Short" : "Long video", on: "YT" as const }];
   });
 }
 

@@ -6,6 +6,7 @@ import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { admin, db, onLeave, type Member } from "@/lib/supabase";
 import { saveViews } from "@/lib/collect";
+import { parseSheet } from "@/lib/sheet";
 import { removeEvent } from "@/lib/calendar";
 import { afterMove, push, sendMail, tell, type How } from "@/lib/notify";
 
@@ -18,6 +19,8 @@ const how = (f: FormData): How | undefined => (f.has("tell") ? { phone: f.get("t
 const said: Record<string, string> = {
   create_video: "Video added", advance: "Passed on", reject: "Sent back", delete_video: "Video deleted", track_live: "Added to TSB Studio",
   add_task: "Task added", done_task: "Task done", add_idea: "Idea added", plan_idea: "Added to the plan", set_leave: "Leave saved", mark_read: "All read",
+  set_credits: "People saved", submit_test: "Sent for review", review_test: "Review saved", save_job: "Role saved", delete_job: "Role deleted",
+  move_person: "Moved", delete_person: "Candidate deleted", add_interview: "Interview added", delete_interview: "Interview removed",
 };
 
 /** Runs a database function, then returns to `back` with its error message, if any, in the URL. A save leaves a short-lived cookie that app/toast.tsx shows as a banner. */
@@ -34,7 +37,7 @@ async function run(back: string, fn: string, args: Record<string, unknown>) {
       console.error(`error ${ref}: ${fn} ${error.code} ${error.message}`);
       msg = `Something went wrong. Please try again. Reference: ${ref}`;
     }
-    redirect(`${back}?error=${encodeURIComponent(msg)}`);
+    redirect(`${back}${back.includes("?") ? "&" : "?"}error=${encodeURIComponent(msg)}`);
   }
   // One action can run several functions: a named one keeps its banner, a plain "Saved" never replaces it.
   if (said[fn] || !store.has("tsb_ok")) store.set("tsb_ok", `${Date.now()}|${said[fn] ?? "Saved"}`, { maxAge: 10, path: "/" });
@@ -327,4 +330,97 @@ export async function deleteViewFolder(f: FormData) {
 export async function setFolderItem(f: FormData) {
   await run("/views", "set_folder_item", { p_folder: str(f, "folder"), p_source: str(f, "source"), p_post: str(f, "post"), p_on: str(f, "on") === "1" });
   redirect(viewsBack(f));
+}
+
+/** Calendar: who made a live post that did not go through TSB Studio. */
+export async function setCredits(f: FormData) {
+  const m = /^\d{4}-\d{2}$/.test(str(f, "m")) ? str(f, "m") : "";
+  const back = m ? `/calendar?m=${m}` : "/calendar";
+  // "YT:<id>" or "IG:<id>"; a Short and its Reel are one card, so both get the same people.
+  for (const post of f.getAll("post").map(String)) {
+    await run(back, "set_credits", { p_source: post.slice(0, 2), p_post: post.slice(3), p_people: Object.fromEntries(["writer", "presenter", "editor", "designer"].map((j) => [j, str(f, j)])) });
+  }
+  redirect(back);
+}
+
+/** Learn your role: one module finished. Returns false when it could not be saved, so the page can say so. */
+export async function guideStep(guide: string, module: string, misses: number) {
+  const { error } = await (await db()).rpc("guide_step", { p_guide: guide, p_module: module, p_misses: misses });
+  if (error) console.error("guide step:", error.message);
+  revalidatePath("/guide");
+  return !error;
+}
+
+export async function submitTest(f: FormData) {
+  const back = `/guide/first-work?role=${encodeURIComponent(str(f, "guide"))}`;
+  await run(back, "submit_test", { p_guide: str(f, "guide"), p_url: str(f, "url"), p_note: str(f, "note") });
+  redirect(back);
+}
+
+export async function reviewTest(f: FormData) {
+  await run("/guide/review", "review_test", { p_test: str(f, "id"), p_ok: str(f, "ok") === "1", p_feedback: str(f, "feedback") });
+  redirect("/guide/review");
+}
+
+/** Hiring pages are /hiring and /hiring/<role id>; anything else in the form goes back to the first. */
+const hireBack = (job: string) => (/^[0-9a-f-]{36}$/.test(job) ? `/hiring/${job}` : "/hiring");
+const fields = (f: FormData, keys: string[]) => Object.fromEntries(keys.map((k) => [k, str(f, k)]));
+const PERSON = ["name", "email", "phone", "cv_url", "work_url", "source", "note"];
+
+export async function saveJob(f: FormData) {
+  const id = await run(hireBack(str(f, "id")), "save_job", { p_id: idOrNull(f, "id"), p: fields(f, ["title", "team", "kind", "priority", "status", "target", "note"]) });
+  redirect(`/hiring/${id}`);
+}
+
+export async function deleteJob(f: FormData) {
+  await run(hireBack(str(f, "id")), "delete_job", { p_id: str(f, "id") });
+  redirect("/hiring");
+}
+
+export async function addPerson(f: FormData) {
+  const back = hireBack(str(f, "job"));
+  const n = await run(back, "add_people", { p_job: str(f, "job"), p_rows: [fields(f, PERSON)] });
+  if (!n) redirect(`${back}?error=${encodeURIComponent("Someone with that email is already on this role")}`);
+  redirect(back);
+}
+
+/** Rows copied from a Google Sheet, with the heading row. */
+export async function pastePeople(f: FormData) {
+  const back = hireBack(str(f, "job"));
+  const { rows, error } = parseSheet(String(f.get("rows") ?? ""));
+  if (error) redirect(`${back}?error=${encodeURIComponent(error)}`);
+  const n = Number(await run(back, "add_people", { p_job: str(f, "job"), p_rows: rows }));
+  (await cookies()).set("tsb_ok", `${Date.now()}|${n} added${rows.length > n ? `, ${rows.length - n} already here` : ""}`, { maxAge: 10, path: "/" });
+  redirect(back);
+}
+
+export async function updatePerson(f: FormData) {
+  const back = hireBack(str(f, "job"));
+  await run(back, "update_person", { p_id: str(f, "id"), p: fields(f, [...PERSON, "rating"]) });
+  redirect(back);
+}
+
+export async function movePerson(f: FormData) {
+  const back = hireBack(str(f, "job"));
+  await run(back, "move_person", { p_id: str(f, "id"), p_stage: str(f, "stage") });
+  redirect(back);
+}
+
+export async function deletePerson(f: FormData) {
+  const back = hireBack(str(f, "job"));
+  await run(back, "delete_person", { p_id: str(f, "id") });
+  redirect(back);
+}
+
+export async function addInterview(f: FormData) {
+  const back = hireBack(str(f, "job"));
+  // The form's date and time are India time.
+  await run(back, "add_interview", { p_person: str(f, "id"), p_at: str(f, "at") ? `${str(f, "at")}:00+05:30` : null, p_with: idOrNull(f, "with"), p_link: str(f, "link") });
+  redirect(back);
+}
+
+export async function deleteInterview(f: FormData) {
+  const back = hireBack(str(f, "job"));
+  await run(back, "delete_interview", { p_id: str(f, "id") });
+  redirect(back);
 }

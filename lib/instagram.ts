@@ -18,11 +18,14 @@ export function title(caption: string | undefined | null): string {
   return t.slice(0, 90) || "(no caption)";
 }
 
+/** A count Instagram gave us. It sends -1 for likes the account hides. */
+const count = (k: "views" | "likes" | "comments", n?: number) => (typeof n === "number" && n >= 0 ? { [k]: n } : {});
+
 /** One card. `at` is seconds or a date string. */
-function upload(id: string, caption: string | undefined, url: string, at: string | number, kind: string, views?: number): Upload {
+function upload(id: string, caption: string | undefined, url: string, at: string | number, kind: string, views?: number, likes?: number, comments?: number): Upload {
   // Instagram writes the offset as +0000, which not every date reader accepts.
   const when = typeof at === "number" ? new Date(at * 1000) : new Date(at.replace(/([+-]\d\d)(\d\d)$/, "$1:$2"));
-  return { id, title: title(caption), url, day: when.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), kind, on: "IG", ...(typeof views === "number" ? { views } : {}) };
+  return { id, title: title(caption), url, day: when.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), kind, on: "IG", ...count("views", views), ...count("likes", likes), ...count("comments", comments) };
 }
 
 type Media = { id?: string; caption?: string; media_type?: string; media_product_type?: string; permalink?: string; timestamp?: string };
@@ -36,25 +39,25 @@ export function parsePosts(json: { data?: Media[] }): Upload[] {
   });
 }
 
-type Node = { id?: string; shortcode?: string; taken_at_timestamp?: number; product_type?: string; __typename?: string; video_view_count?: number; edge_media_to_caption?: { edges?: { node?: { text?: string } }[] } };
+type Node = { id?: string; shortcode?: string; taken_at_timestamp?: number; product_type?: string; __typename?: string; video_view_count?: number; edge_media_to_comment?: { count?: number }; edge_media_preview_like?: { count?: number }; edge_media_to_caption?: { edges?: { node?: { text?: string } }[] } };
 
 /** Reads Instagram's public profile answer. */
 export function parseProfile(json: { data?: { user?: { edge_owner_to_timeline_media?: { edges?: { node?: Node }[] } } } }): Upload[] {
   return (json.data?.user?.edge_owner_to_timeline_media?.edges ?? []).flatMap(({ node: n }) => {
     if (!n?.id || !n.shortcode || !n.taken_at_timestamp) return [];
     const kind = n.product_type === "clips" ? "Reel" : n.__typename === "GraphSidecar" ? "Carousel" : "Post";
-    return [upload(n.id, n.edge_media_to_caption?.edges?.[0]?.node?.text, `https://www.instagram.com/${kind === "Reel" ? "reel" : "p"}/${n.shortcode}/`, n.taken_at_timestamp, kind, n.video_view_count)];
+    return [upload(n.id, n.edge_media_to_caption?.edges?.[0]?.node?.text, `https://www.instagram.com/${kind === "Reel" ? "reel" : "p"}/${n.shortcode}/`, n.taken_at_timestamp, kind, n.video_view_count, n.edge_media_preview_like?.count, n.edge_media_to_comment?.count)];
   });
 }
 
-type Item = { id?: string; caption?: string; url?: string; timestamp?: string; type?: string; productType?: string; videoPlayCount?: number; videoViewCount?: number };
+type Item = { id?: string; caption?: string; url?: string; timestamp?: string; type?: string; productType?: string; videoPlayCount?: number; videoViewCount?: number; likesCount?: number; commentsCount?: number };
 
 /** Reads one Apify result list (apify/instagram-post-scraper). */
 export function parseApify(items: Item[]): Upload[] {
   return (Array.isArray(items) ? items : []).flatMap((m) => {
     if (!m.id || !m.url || !m.timestamp) return [];
     const kind = m.productType === "clips" || m.type === "Video" ? "Reel" : m.type === "Sidecar" ? "Carousel" : "Post";
-    return [upload(m.id, m.caption, m.url, m.timestamp, kind, m.videoPlayCount ?? m.videoViewCount)];
+    return [upload(m.id, m.caption, m.url, m.timestamp, kind, m.videoPlayCount ?? m.videoViewCount, m.likesCount, m.commentsCount)];
   });
 }
 

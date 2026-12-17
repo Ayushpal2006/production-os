@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Short ways to type the hiring page.
+  redirects: async () => ["/hire", "/hiring/hire"].map((source) => ({ source, destination: "/hiring", permanent: false })),
   turbopack: {
     rules: {
       "*.css": {
