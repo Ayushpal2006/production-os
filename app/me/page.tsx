@@ -11,6 +11,7 @@ const owns: Record<Role, string[]> = {
   editor: ["1 long video and 2 to 3 Shorts a day", "Edits that pass the final review first time", "More views is the goal. The views number comes here when YouTube is connected"],
   senior_editor: ["1 long video and 2 to 3 Shorts a day", "Edits that pass the final review first time", "Helping other editors reach the same standard", "More views is the goal. The views number comes here when YouTube is connected"],
   designer: ["The thumbnail ready the day before the video publishes", "The thumbnail link pasted on the video page", "Faces that look like the real person"],
+  hr: ["Every open role has people in each stage", "Every assignment is reviewed within two days", "A hired person has a role, a login and a finished guide in the first week"],
   lead: ["Clear priorities for the channel", "Fast answers when the team is blocked", "The same rules for everyone, co-founders included"],
 };
 

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { guideFor, guides, type GuideRole } from "@/lib/guide";
-import { admin, session, when, type Member } from "@/lib/supabase";
+import { hirer, session, when, type Member } from "@/lib/supabase";
 import { reviewTest } from "../../actions";
 import { Go } from "../../go";
 import { Alert, RoleChip, Shell } from "../../ui";
@@ -14,7 +14,7 @@ type Work = { id: string; member_id: string; guide: GuideRole; url: string; note
 export default async function Review({ searchParams }: PageProps<"/guide/review">) {
   const q = await searchParams;
   const { sb, me } = await session();
-  if (!admin(me)) redirect("/guide");
+  if (!hirer(me)) redirect("/guide");
   const [mb, st, ts] = await Promise.all([
     sb.from("members").select("*").order("name"),
     sb.from("guide_steps").select("member_id, guide, module, misses"),
@@ -29,7 +29,7 @@ export default async function Review({ searchParams }: PageProps<"/guide/review"
       <Alert error={typeof q.error === "string" ? q.error : (mb.error ?? st.error ?? ts.error)?.message} />
       <Link href="/guide" className="inline-block py-2 text-sm font-semibold text-indigo-700 underline">Back to the guide</Link>
       <h1 className="mt-1">Progress and reviews</h1>
-      <p className="muted mt-2">Only the project manager and co-founders see this page.</p>
+      <p className="muted mt-2">Only the project manager, the founders and HR see this page.</p>
 
       <h2 className="mt-8">First work to review</h2>
       {!waiting.length && <p className="card mt-3 text-sm">Nothing is waiting.</p>}

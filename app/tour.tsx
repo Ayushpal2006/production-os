@@ -14,6 +14,7 @@ const work: Record<Role, string> = {
   editor: "Videos ready to edit show here. Paste your edit link and press Done.",
   senior_editor: "Videos ready to edit show here. Paste your edit link and press Done.",
   designer: "You get a reminder one day before a video publishes. Open it and paste the thumbnail link.",
+  hr: "Tasks for you show here. Open Hiring for roles, candidates and their assignments.",
   lead: "Anything waiting for you shows here. The Board shows the rest.",
 };
 const stops = (role: Role): Stop[] => [

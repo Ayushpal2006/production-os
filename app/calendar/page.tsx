@@ -3,6 +3,7 @@ import { admin, pipeline, session, today, type Video } from "@/lib/supabase";
 import { apifyCredit, sameTitle } from "@/lib/instagram";
 import { monthGrid, shiftMonth } from "@/lib/month";
 import { JOBS, isOf, jobName, peopleOf, short, type Job } from "@/lib/pieces";
+import { isMain } from "@/lib/pages";
 import { livePosts } from "@/lib/posts";
 import type { Upload } from "@/lib/youtube";
 import { planOnDay, setCredits, trackLive } from "../actions";
@@ -22,8 +23,10 @@ type Live = Upload & { also?: Upload };
 export default async function Calendar({ searchParams }: { searchParams: Promise<{ m?: string; show?: string; error?: string }> }) {
   const { sb, me } = await session();
   const sp = await searchParams;
-  const [p, { posts, credits, igDown }, credit, ch] = await Promise.all([pipeline(sb), livePosts(sb), apifyCredit(), sb.from("channels").select("id, name").order("name")]);
+  const [p, { posts: every, credits, igDown }, credit, ch] = await Promise.all([pipeline(sb), livePosts(sb), apifyCredit(), sb.from("channels").select("id, name").order("name")]);
   const channels = ch.data ?? [];
+  // The calendar is The Skilled Brains' own plan. The other pages show on the Leaderboard.
+  const posts = every.filter(isMain);
   // Already live on YouTube. One we track with its live link is shown once, as our own card.
   const ytNew = posts.filter((u) => u.on === "YT" && !p.videos.some((v) => v.live_url?.includes(u.id)));
   // A live Instagram post with the title of a video we track is the same piece: our own card already says "YT + IG".

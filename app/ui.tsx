@@ -7,11 +7,11 @@ import { admin, db, onLeave, today, type Member, type Role, type Stage, type Vid
 export { Alert } from "./toast";
 
 export const roleName: Record<Role, string> = {
-  pm: "Project manager", writer: "Writer", presenter: "Presenter", editor: "Editor", senior_editor: "Senior editor", designer: "Designer", lead: "Co-founder",
+  pm: "Project manager", writer: "Writer", presenter: "Presenter", editor: "Editor", senior_editor: "Senior editor", designer: "Designer", lead: "Founder or co-founder", hr: "HR",
 };
 const roleColour: Record<Role, string> = {
   pm: "bg-indigo-100 text-indigo-800", writer: "bg-amber-100 text-amber-900", presenter: "bg-pink-100 text-pink-800",
-  editor: "bg-sky-100 text-sky-800", senior_editor: "bg-cyan-100 text-cyan-900", designer: "bg-violet-100 text-violet-800", lead: "bg-slate-200 text-slate-800",
+  editor: "bg-sky-100 text-sky-800", senior_editor: "bg-cyan-100 text-cyan-900", designer: "bg-violet-100 text-violet-800", lead: "bg-slate-200 text-slate-800", hr: "bg-rose-100 text-rose-800",
 };
 
 export function RoleChip({ role }: { role: Role }) {

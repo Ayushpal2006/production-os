@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { all, COLUMNS, nextStage, since, type HireStage, type Interview, type Job, type Person } from "@/lib/hiring";
-import { admin, session, when } from "@/lib/supabase";
+import { hirer, session, when } from "@/lib/supabase";
 import { addInterview, addPerson, deleteInterview, deleteJob, deletePerson, movePerson, pastePeople, updatePerson } from "../../actions";
 import { Go } from "../../go";
 import { Alert, Shell } from "../../ui";
@@ -33,7 +33,7 @@ const Stars = ({ n }: { n: number | null }) => (n ? <span role="img" aria-label=
 export default async function Role({ params, searchParams }: PageProps<"/hiring/[id]">) {
   const [{ id }, q] = await Promise.all([params, searchParams]);
   const { sb, me } = await session();
-  if (!admin(me)) redirect("/");
+  if (!hirer(me)) redirect("/");
   const { data } = await sb.from("hire_jobs").select("*").eq("id", id).maybeSingle();
   if (!data) notFound();
   const j = data as Job;

@@ -1,11 +1,10 @@
 // What is already live on Instagram (D-29). Tried in order, the first that answers wins:
 // 1. INSTAGRAM_TOKEN, the account's own Meta key (D-28), if one is ever set. Made in the Meta app dashboard: Instagram > API setup with Instagram business login > Generate token.
 // 2. Instagram's public profile data, no key. Free, but Instagram often blocks server addresses.
-// 3. APIFY_TOKEN: the last finished run of apify/instagram-post-scraper, which Apify's own scheduler starts twice a day. Reading a finished run costs nothing.
+// 3. APIFY_TOKEN: the last finished runs of apify/instagram-post-scraper. Apify's own scheduler starts them: our page twice a day, the other pages twice a week. Reading a finished run costs nothing.
 // shortcut: the Meta key lasts 60 days and is renewed by hand; store and refresh it in the database if that gets forgotten.
+import { MAIN as HANDLE, PAGES } from "./pages.ts";
 import type { Upload } from "./youtube";
-
-const HANDLE = "theskilledbrains";
 
 /** The card title from a caption. Our carousels open with the call to action ("Comment GIGS and we'll send…"), which reads alike on every card, so the keyword leads and the offer follows. */
 export function title(caption: string | undefined | null): string {
@@ -50,14 +49,15 @@ export function parseProfile(json: { data?: { user?: { edge_owner_to_timeline_me
   });
 }
 
-type Item = { id?: string; caption?: string; url?: string; timestamp?: string; type?: string; productType?: string; videoPlayCount?: number; videoViewCount?: number; likesCount?: number; commentsCount?: number };
+type Item = { ownerUsername?: string; id?: string; caption?: string; url?: string; timestamp?: string; type?: string; productType?: string; videoPlayCount?: number; videoViewCount?: number; likesCount?: number; commentsCount?: number };
 
-/** Reads one Apify result list (apify/instagram-post-scraper). */
+/** Reads one Apify result list (apify/instagram-post-scraper). A post by an account that is not ours is left out; one without a name is ours. */
 export function parseApify(items: Item[]): Upload[] {
   return (Array.isArray(items) ? items : []).flatMap((m) => {
-    if (!m.id || !m.url || !m.timestamp) return [];
+    const page = m.ownerUsername?.toLowerCase() ?? HANDLE;
+    if (!m.id || !m.url || !m.timestamp || !PAGES.some((p) => p.ig === page)) return [];
     const kind = m.productType === "clips" || m.type === "Video" ? "Reel" : m.type === "Sidecar" ? "Carousel" : "Post";
-    return [upload(m.id, m.caption, m.url, m.timestamp, kind, m.videoPlayCount ?? m.videoViewCount, m.likesCount, m.commentsCount)];
+    return [{ ...upload(m.id, m.caption, m.url, m.timestamp, kind, m.videoPlayCount ?? m.videoViewCount, m.likesCount, m.commentsCount), ...(page === HANDLE ? {} : { page }) }];
   });
 }
 
@@ -86,10 +86,18 @@ async function viaPublic(): Promise<Upload[]> {
 }
 
 async function viaApify(key: string): Promise<Upload[]> {
-  const r = await fetch("https://api.apify.com/v2/acts/apify~instagram-post-scraper/runs/last/dataset/items?status=SUCCEEDED&clean=true",
-    { headers: { Authorization: `Bearer ${key}` }, ...hourly });
-  if (!r.ok) { console.error("apify refused:", r.status); return []; }
-  return parseApify(await r.json());
+  const get = async (path: string) => {
+    const r = await fetch(`https://api.apify.com/v2/${path}`, { headers: { Authorization: `Bearer ${key}` }, ...hourly });
+    if (!r.ok) { console.error("apify refused:", r.status); return null; }
+    return r.json();
+  };
+  // Four runs, not one: our page and the other pages are separate runs. The morning job saves what it reads, so an older run is already stored.
+  const runs = ((await get("acts/apify~instagram-post-scraper/runs?status=SUCCEEDED&desc=1&limit=4"))?.data?.items ?? []) as { defaultDatasetId?: string }[];
+  const lists = await Promise.all(runs.map((r) => (r.defaultDatasetId ? get(`datasets/${encodeURIComponent(r.defaultDatasetId)}/items?clean=true`) : null)));
+  // Newest first, so the first time a post is seen is its latest count. A run without view counts never hides one that has them.
+  const all = new Map<string, Upload>();
+  for (const u of lists.flatMap((l) => (l ? parseApify(l) : []))) all.set(u.id, { ...u, ...all.get(u.id) });
+  return [...all.values()];
 }
 
 /** The newest posts, refreshed hourly. Empty when nothing answers; null only when the Meta key is set and refused (expired or removed). */

@@ -503,4 +503,136 @@ begin
   assert (select count(*) from hire_people) = 0;
 end $$;
 reset role;
+\i supabase/migrations/0022_hr_role.sql
+\i supabase/migrations/0023_pages.sql
+set role authenticated;
+do $$
+declare d jsonb;
+begin
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false);
+  perform save_views('k1', current_date, null, '[{"source":"IG","post_id":"p1","title":"Other page","url":"https://instagram.com/reel/p1","day":"2026-12-02","kind":"Reel","views":900,"page":"aiupdate.in"}]');
+  assert not exists (select 1 from jsonb_array_elements(views_data()->'posts') x where x->>'post_id' = 'p1'), 'the Views page is about the main brand only';
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000002', false);
+  d := posts_data();
+  assert (select x->>'page' = 'aiupdate.in' from jsonb_array_elements(d->'posts') x where x->>'post_id' = 'p1'), 'everyone sees the other pages';
+  assert (select x->>'page' = 'theskilledbrains' from jsonb_array_elements(d->'posts') x where x->>'post_id' = 'c'), 'posts without a page are ours';
+end $$;
+reset role;
+\i supabase/migrations/0024_hiring_system.sql
+insert into auth.users values ('00000000-0000-0000-0000-000000000007', 'hr@x.in');
+insert into members (org_id, user_id, email, name, role) select id, '00000000-0000-0000-0000-000000000007', 'hr@x.in', 'Hema', 'hr' from orgs limit 1;
+grant usage on schema public to anon;
+set role authenticated;
+do $$
+declare j uuid; a uuid; b uuid; c uuid; k uuid; t hire_tests; got jsonb; n int; who uuid;
+begin
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000007', false); -- HR runs hiring
+  j := save_job(null, '{"title":"Video editor"}');
+  perform pg_temp.fails($q$select views_data()$q$, 'Only the PM or a co-founder'); -- and nothing else of the managers
+  perform pg_temp.fails($q$select add_member('z@x.in', 'Z', 'editor')$q$, 'Only the PM');
+  assert add_people(j, '[{"name":"A","email":"a@x.in"},{"name":"B","email":"b@x.in"}]') = 2, 'the old two-argument call still works';
+  select id into a from hire_people where name = 'A'; select id into b from hire_people where name = 'B';
+  select id into k from hire_bank where kind = 'assignment' and role = 'Video editor';
+  assert k is not null, 'the bank starts with examples';
+  perform pg_temp.fails(format('select send_test(array[%L]::uuid[], %L, null)', a, (select id from hire_bank where kind = 'question' limit 1)), 'Pick an assignment');
+  got := send_test(array[a, b], k, current_date + 3);
+  assert jsonb_array_length(got) = 2 and (select stage from hire_people where id = a) = 'assignment';
+  assert send_test(array[a, b], k, null) = '[]', 'nobody gets two at once';
+  select * into t from hire_tests where person_id = a;
+  perform pg_temp.fails(format($q$select review_hire_test(%L, 4, '', 'interview')$q$, t.id), 'no work to review');
+  perform set_config('test.uid', '', false); -- the candidate, not signed in
+  assert open_test(t.token)->>'name' = 'A' and open_test(gen_random_uuid()) is null;
+  perform pg_temp.fails(format($q$select hand_in_test(%L, 'drive.google.com/x', '')$q$, t.token), 'must start with https://');
+  perform hand_in_test(t.token, 'https://drive.google.com/x', 'done');
+  perform pg_temp.fails(format('select send_test(array[%L]::uuid[], %L, null)', b, k), 'Only the PM or a co-founder, or HR');
+  select count(*) into n from hire_tests; assert n = 0, 'a visitor reads no table';
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000003', false); -- the editor sees none of it
+  select count(*) into n from hire_tests; assert n = 0;
+  select count(*) into n from hire_bank; assert n = 0;
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000007', false);
+  perform pg_temp.fails(format($q$select review_hire_test(%L, 2, '', 'again')$q$, t.id), 'Write what to fix');
+  perform review_hire_test(t.id, 2, 'Captions are late', 'again');
+  assert (select status = 'sent' from hire_tests where id = t.id) and open_test(t.token)->>'fix' = 'Captions are late';
+  perform hand_in_test(t.token, 'https://drive.google.com/y', '');
+  perform review_hire_test(t.id, 4, null, 'interview');
+  assert (select stage = 'interview' and rating = 4 from hire_people where id = a);
+  perform pg_temp.fails(format($q$select hand_in_test(%L, 'https://x.in', '')$q$, t.token), 'already reviewed');
+  perform record_work((select id from hire_tests where person_id = b), 'https://drive.google.com/b');
+  perform review_hire_test((select id from hire_tests where person_id = b), 1, 'Too slow', 'rejected');
+  perform keep_person(b, true);
+  assert (select stage = 'rejected' and keep from hire_people where id = b);
+  -- people who got the assignment before this tool existed
+  assert add_people(j, '[{"name":"C","email":"c@x.in","work_url":"https://drive.google.com/c"},{"name":"D"}]', 'assignment', k) = 2;
+  assert (select status from hire_tests x join hire_people h on h.id = x.person_id where h.name = 'C') = 'handed';
+  assert (select status from hire_tests x join hire_people h on h.id = x.person_id where h.name = 'D') = 'sent';
+  -- onto the team
+  select id into c from hire_people where name = 'D';
+  perform pg_temp.fails(format($q$select onboard_person(%L, 'editor')$q$, c), 'Add their email');
+  perform pg_temp.fails(format($q$select onboard_person(%L, 'pm')$q$, a), 'Only the PM or a co-founder can give this role');
+  who := onboard_person(a, 'editor');
+  assert onboard_person(a, 'editor') = who, 'pressing twice adds one person';
+  assert (select role = 'editor' and email = 'a@x.in' from members where id = who) and (select stage = 'hired' and member_id = who from hire_people where id = a);
+  -- the apply page
+  assert open_job(j) is null, 'closed until it is switched on';
+  perform pg_temp.fails(format($q$select apply_job(%L, '{"name":"E","email":"e@x.in","cv_url":"https://x.in"}')$q$, j), 'closed');
+  perform set_job_public(j, true);
+  perform set_config('test.uid', '', false);
+  assert open_job(j)->>'title' = 'Video editor';
+  perform pg_temp.fails(format($q$select apply_job(%L, '{"name":"E","email":"e","cv_url":"https://x.in"}')$q$, j), 'valid email');
+  perform pg_temp.fails(format($q$select apply_job(%L, '{"name":"E","email":"e@x.in"}')$q$, j), 'Add a link');
+  perform pg_temp.fails(format($q$select apply_job(%L, '{"name":"E","email":"e@x.in","cv_url":"javascript:alert(1)"}')$q$, j), 'must start with https://');
+  perform apply_job(j, '{"name":"E","email":"e@x.in","cv_url":"https://x.in"}');
+  perform apply_job(j, '{"name":"E","email":"E@x.in","cv_url":"https://x.in"}');
+  perform pg_temp.fails(format('select hire_move(null, %L, null)', 'hired'), 'permission denied');
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000007', false);
+  assert (select count(*) from hire_people where name = 'E') = 1 and (select count(*) from notifications where body like 'New application%') = 1;
+  perform pg_temp.fails(format($q$select save_bank(null, '{"kind":"assignment","title":"x","url":"ftp://x"}')$q$), 'must start with https://');
+  perform delete_bank(save_bank(null, '{"kind":"question","title":"Why us?"}'));
+end $$;
+set role anon;
+select set_config('test.uid', '', false);
+select pg_temp.fails($q$select count(*) from hire_people$q$, 'permission denied');
+select pg_temp.fails($q$select send_test('{}', null, null)$q$, 'permission denied');
+select open_job(gen_random_uuid());
+reset role;
+\i supabase/migrations/0025_morning_plan.sql
+delete from tasks;
+set role authenticated;
+do $$
+declare d date := (now() at time zone 'Asia/Kolkata')::date; e uuid; w uuid; i uuid; n int; got jsonb;
+begin
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000007', false);
+  perform pg_temp.fails(format('select open_plan(%L)', d), 'Only the PM or a co-founder'); -- HR does not plan the day
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000001', false);
+  select id into e from members where email = 'editor@x.in'; select id into w from members where email = 'writer@x.in';
+  perform set_leave(e, null, null); perform set_leave(w, null, null);
+  perform pg_temp.fails(format('select open_plan(%L)', d - 1), 'from today');
+  perform pg_temp.fails($q$select save_routine(null, 'x', null, null, '{}')$q$, 'at least one day');
+  perform save_routine(null, 'Check comments', null, 'editor', '{1,2,3,4,5,6,7}');
+  perform save_routine(null, 'Back up footage', w, null, '{1,2,3,4,5,6,7}');
+  perform save_routine(null, 'Another day', null, null, array[(extract(isodow from d)::int % 7) + 1]);
+  perform open_plan(d); perform open_plan(d);
+  assert (select count(*) from plan_items) = 2, 'drafted once, and only for its day';
+  assert add_plan(d, array['One', ' ', 'Two', 'Three'], null, 'editor') = 3;
+  assert (select max(c) - min(c) <= 1 and sum(c) = 4 from (select count(i.id) c from members m left join plan_items i on i.member_id = m.id
+    where m.role::text in ('editor', 'senior_editor') group by m.id) x), 'shared evenly between the editors';
+  assert (select count(*) from tasks) = 0, 'nobody gets a task before the plan is approved';
+  select id into i from plan_items where title = 'Three'; perform set_plan_item(i, 'Three', null, true);
+  perform pg_temp.fails(format('select send_plan(%L)', d), 'Choose a person for: Three');
+  perform set_plan_item(i, 'Three', w, true);
+  select id into i from plan_items where title = 'Check comments'; perform drop_plan_item(i); perform open_plan(d);
+  assert (select count(*) from plan_items where title = 'Check comments' and status = 'draft') = 0, 'a removed one stays removed';
+  got := send_plan(d);
+  assert (select count(*) from tasks where due = d) = 4 and jsonb_array_length(got) >= 2;
+  perform pg_temp.fails(format('select send_plan(%L)', d), 'nothing to send');
+  perform set_leave(w, d, d + 3); perform open_plan(d + 1);
+  assert (select member_id is null from plan_items where day = d + 1 and title = 'Back up footage'), 'a person on leave is not given work';
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000003', false);
+  select count(*) into n from plan_items; assert n = 0, 'the team does not see drafts';
+  perform pg_temp.fails(format('select send_plan(%L)', d + 1), 'Only the PM or a co-founder');
+end $$;
+set role anon;
+select pg_temp.fails($q$select cron_plan('wrong', current_date)$q$, 'Not allowed');
+select cron_plan('k1', (now() at time zone 'Asia/Kolkata')::date);
+reset role;
 select 'ALL GATE TESTS PASSED' as result;

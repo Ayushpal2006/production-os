@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { all, COLUMNS, daysToHire, funnel, upcoming, type Interview, type Job, type Person } from "@/lib/hiring";
-import { admin, session, when } from "@/lib/supabase";
+import { hirer, session, when } from "@/lib/supabase";
 import { Alert, Shell } from "../ui";
 import { caps, JobChips, JobForm, kinds } from "./parts";
 
@@ -9,7 +9,7 @@ import { caps, JobChips, JobForm, kinds } from "./parts";
 export default async function Hiring({ searchParams }: PageProps<"/hiring">) {
   const { error } = await searchParams;
   const { sb, me } = await session();
-  if (!admin(me)) redirect("/");
+  if (!hirer(me)) redirect("/");
   const [jobs, people, moves, interviews, mb] = await Promise.all([
     all<Job>((a, b) => sb.from("hire_jobs").select("*").order("created_at", { ascending: false }).order("id").range(a, b)),
     all<Person>((a, b) => sb.from("hire_people").select("id, job_id, name, stage, stage_at, created_at").order("id").range(a, b)),

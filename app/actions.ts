@@ -21,6 +21,8 @@ const said: Record<string, string> = {
   add_task: "Task added", done_task: "Task done", add_idea: "Idea added", plan_idea: "Added to the plan", set_leave: "Leave saved", mark_read: "All read",
   set_credits: "People saved", submit_test: "Sent for review", review_test: "Review saved", save_job: "Role saved", delete_job: "Role deleted",
   move_person: "Moved", delete_person: "Candidate deleted", add_interview: "Interview added", delete_interview: "Interview removed",
+  save_bank: "Saved in the bank", delete_bank: "Deleted from the bank", record_work: "Work added", review_hire_test: "Review saved", onboard_person: "Added to the team",
+  add_plan: "Added to the plan", drop_plan_item: "Removed", save_routine: "Repeating task saved", delete_routine: "Repeating task removed",
 };
 
 /** Runs a database function, then returns to `back` with its error message, if any, in the URL. A save leaves a short-lived cookie that app/toast.tsx shows as a banner. */
@@ -362,8 +364,11 @@ export async function reviewTest(f: FormData) {
   redirect("/guide/review");
 }
 
-/** Hiring pages are /hiring and /hiring/<role id>; anything else in the form goes back to the first. */
-const hireBack = (job: string) => (/^[0-9a-f-]{36}$/.test(job) ? `/hiring/${job}` : "/hiring");
+/** Hiring forms may say which hiring page they sit on (`back`). Without it: the page of the role, or the first page. */
+const hireBack = (job: string, back = "") => (/^\/hiring(\/[\w-]+)?(\?[\w=&-]*)?$/.test(back) ? back : /^[0-9a-f-]{36}$/.test(job) ? `/hiring/${job}` : "/hiring");
+const hireBackOf = (f: FormData) => hireBack(str(f, "job"), str(f, "back"));
+/** Replaces the green banner of the save just made. */
+const banner = async (text: string) => (await cookies()).set("tsb_ok", `${Date.now()}|${text}`, { maxAge: 10, path: "/" });
 const fields = (f: FormData, keys: string[]) => Object.fromEntries(keys.map((k) => [k, str(f, k)]));
 const PERSON = ["name", "email", "phone", "cv_url", "work_url", "source", "note"];
 
@@ -378,49 +383,195 @@ export async function deleteJob(f: FormData) {
 }
 
 export async function addPerson(f: FormData) {
-  const back = hireBack(str(f, "job"));
-  const n = await run(back, "add_people", { p_job: str(f, "job"), p_rows: [fields(f, PERSON)] });
+  const back = hireBackOf(f);
+  const n = await run(back, "add_people", { p_job: str(f, "job"), p_rows: [fields(f, PERSON)], p_stage: str(f, "stage") || "applied", p_bank: idOrNull(f, "bank") });
   if (!n) redirect(`${back}?error=${encodeURIComponent("Someone with that email is already on this role")}`);
   redirect(back);
 }
 
 /** Rows copied from a Google Sheet, with the heading row. */
 export async function pastePeople(f: FormData) {
-  const back = hireBack(str(f, "job"));
+  const back = hireBackOf(f);
   const { rows, error } = parseSheet(String(f.get("rows") ?? ""));
   if (error) redirect(`${back}?error=${encodeURIComponent(error)}`);
-  const n = Number(await run(back, "add_people", { p_job: str(f, "job"), p_rows: rows }));
-  (await cookies()).set("tsb_ok", `${Date.now()}|${n} added${rows.length > n ? `, ${rows.length - n} already here` : ""}`, { maxAge: 10, path: "/" });
+  const n = Number(await run(back, "add_people", { p_job: str(f, "job"), p_rows: rows, p_stage: str(f, "stage") || "applied", p_bank: idOrNull(f, "bank") }));
+  await banner(`${n} added${rows.length > n ? `, ${rows.length - n} already here` : ""}`);
   redirect(back);
 }
 
 export async function updatePerson(f: FormData) {
-  const back = hireBack(str(f, "job"));
+  const back = hireBackOf(f);
   await run(back, "update_person", { p_id: str(f, "id"), p: fields(f, [...PERSON, "rating"]) });
   redirect(back);
 }
 
 export async function movePerson(f: FormData) {
-  const back = hireBack(str(f, "job"));
+  const back = hireBackOf(f);
   await run(back, "move_person", { p_id: str(f, "id"), p_stage: str(f, "stage") });
   redirect(back);
 }
 
 export async function deletePerson(f: FormData) {
-  const back = hireBack(str(f, "job"));
+  const back = hireBackOf(f);
   await run(back, "delete_person", { p_id: str(f, "id") });
   redirect(back);
 }
 
 export async function addInterview(f: FormData) {
-  const back = hireBack(str(f, "job"));
+  const back = hireBackOf(f);
   // The form's date and time are India time.
   await run(back, "add_interview", { p_person: str(f, "id"), p_at: str(f, "at") ? `${str(f, "at")}:00+05:30` : null, p_with: idOrNull(f, "with"), p_link: str(f, "link") });
   redirect(back);
 }
 
 export async function deleteInterview(f: FormData) {
-  const back = hireBack(str(f, "job"));
+  const back = hireBackOf(f);
   await run(back, "delete_interview", { p_id: str(f, "id") });
+  redirect(back);
+}
+
+export async function keepPerson(f: FormData) {
+  const back = hireBackOf(f);
+  await run(back, "keep_person", { p_id: str(f, "id"), p_on: str(f, "on") === "1" });
+  redirect(back);
+}
+
+/** Opens (on=1) or closes the public apply page of a role, /apply/<role id>. */
+export async function setJobPublic(f: FormData) {
+  const back = hireBackOf(f);
+  await run(back, "set_job_public", { p_id: str(f, "job"), p_on: str(f, "on") === "1" });
+  redirect(back);
+}
+
+export async function saveBank(f: FormData) {
+  await run("/hiring/bank", "save_bank", { p_id: idOrNull(f, "id"), p: fields(f, ["kind", "role", "title", "body", "url"]) });
+  redirect("/hiring/bank");
+}
+
+export async function deleteBank(f: FormData) {
+  await run("/hiring/bank", "delete_bank", { p_id: str(f, "id") });
+  redirect("/hiring/bank");
+}
+
+/** Gives one assignment from the bank to every ticked `person`, and emails each their private link when `mail` is ticked. */
+export async function sendTest(f: FormData) {
+  const back = hireBackOf(f);
+  const people = f.getAll("person").map(String);
+  const got = (await run(back, "send_test", { p_people: people, p_bank: idOrNull(f, "bank"), p_due: idOrNull(f, "due") })) as { name: string; email: string | null; token: string; title: string }[];
+  const left = people.length - got.length;
+  const to = f.get("mail") === "on" ? got.filter((g) => g.email) : [];
+  await banner(`Assignment given to ${got.length}${left ? `, ${left} already had one` : ""}${to.length ? `, emailing ${to.length}` : ""}`);
+  const origin = (await headers()).get("origin") ?? "";
+  after(async () => {
+    // One at a time: Gmail refuses a burst.
+    for (const g of to) await sendMail(g.email!, "Your assignment", [`Hello ${g.name.split(" ")[0]}. Here is your assignment: ${g.title}`, "How it works: open the link, do the work, and put the link to it on the same page. No sign-in is needed.", ...(str(f, "due") ? [`Send it by: ${str(f, "due")}`] : [])], `${origin}/assignment/${g.token}`, "Open the assignment");
+  });
+  redirect(back);
+}
+
+export async function recordWork(f: FormData) {
+  const back = hireBackOf(f);
+  await run(back, "record_work", { p_test: str(f, "id"), p_url: str(f, "url") });
+  redirect(back);
+}
+
+/** `next`: interview, offer, rejected, or again (a better version on the same link). */
+export async function reviewWork(f: FormData) {
+  const back = hireBackOf(f);
+  await run(back, "review_hire_test", { p_test: str(f, "id"), p_score: str(f, "score") ? Number(str(f, "score")) : null, p_feedback: str(f, "feedback"), p_next: str(f, "next") });
+  if (str(f, "next") === "again" && f.get("mail") === "on") {
+    const sb = await db();
+    const origin = (await headers()).get("origin") ?? "";
+    after(async () => {
+      const { data: t } = await sb.from("hire_tests").select("token, person_id").eq("id", str(f, "id")).single();
+      const { data: p } = t ? await sb.from("hire_people").select("email").eq("id", t.person_id).single() : { data: null };
+      if (t && p?.email) await sendMail(p.email, "One more round on your assignment", [`What to fix: ${str(f, "feedback")}`], `${origin}/assignment/${t.token}`, "Send the new version");
+    });
+  }
+  redirect(back);
+}
+
+/** Puts a candidate on the team with a role. They sign in with their email and land in their role guide. */
+export async function onboardPerson(f: FormData) {
+  const back = hireBackOf(f);
+  const who = await run(back, "onboard_person", { p_id: str(f, "id"), p_role: str(f, "role") });
+  if (f.get("mail") === "on") {
+    const sb = await db();
+    const origin = (await headers()).get("origin") ?? "";
+    after(async () => {
+      const { data: m } = await sb.from("members").select("email, name").eq("id", String(who)).single();
+      if (m) await sendMail(m.email, "Welcome to the team", [`Hello ${m.name.split(" ")[0]}. Your place in TSB Studio is ready.`, `Sign in with: ${m.email}`, "First step: open Learn your role and finish the modules. They take a few minutes each."], origin, "Sign in");
+    });
+  }
+  redirect(back);
+}
+
+/** Public: an application from /apply/<role id>. */
+export async function applyJob(f: FormData) {
+  const id = /^[0-9a-f-]{36}$/.test(str(f, "job")) ? str(f, "job") : "";
+  if (!id) redirect("/login");
+  // A field people cannot see. Only a program that fills in every field writes in it, and it gets the same thank-you page.
+  if (!str(f, "website")) await run(`/apply/${id}`, "apply_job", { p_id: id, p: fields(f, ["name", "email", "phone", "cv_url", "work_url", "note"]) });
+  redirect(`/apply/${id}?sent=1`);
+}
+
+/** Public: the candidate's finished work, from /assignment/<token>. */
+export async function handIn(f: FormData) {
+  const token = /^[0-9a-f-]{36}$/.test(str(f, "token")) ? str(f, "token") : "";
+  if (!token) redirect("/login");
+  await run(`/assignment/${token}`, "hand_in_test", { p_token: token, p_url: str(f, "url"), p_note: str(f, "note") });
+  redirect(`/assignment/${token}`);
+}
+
+/** The morning plan is one page per day: /plan?d=2026-12-18. */
+const planBack = (f: FormData) => (/^\d{4}-\d{2}-\d{2}$/.test(str(f, "day")) ? `/plan?d=${str(f, "day")}` : "/plan");
+
+/** One task per line. `who` is a person's id, "role:<role>" to share among a role, or empty to share among everyone who makes videos. */
+export async function addPlan(f: FormData) {
+  const back = planBack(f), who = str(f, "who"), role = who.startsWith("role:") ? who.slice(5) : null;
+  await run(back, "add_plan", { p_day: str(f, "day"), p_titles: str(f, "titles").split("\n").map((t) => t.trim()).filter(Boolean), p_member: role ? null : who || null, p_role: role });
+  redirect(back);
+}
+
+export async function setPlanItem(f: FormData) {
+  const back = planBack(f);
+  await run(back, "set_plan_item", { p_id: str(f, "id"), p_title: str(f, "title"), p_member: idOrNull(f, "member"), p_urgent: f.get("urgent") === "on" });
+  redirect(back);
+}
+
+export async function dropPlanItem(f: FormData) {
+  const back = planBack(f);
+  await run(back, "drop_plan_item", { p_id: str(f, "id") });
+  redirect(back);
+}
+
+/** Approve: every drafted task goes to its person, with one phone notification each (and an email when ticked). */
+export async function sendPlan(f: FormData) {
+  const back = planBack(f);
+  const got = (await run(back, "send_plan", { p_day: str(f, "day") })) as { member_id: string; titles: string[]; urgent: boolean }[];
+  await banner(`${got.reduce((n, g) => n + g.titles.length, 0)} tasks sent to ${got.length} ${got.length === 1 ? "person" : "people"}`);
+  const sb = await db();
+  const origin = (await headers()).get("origin") ?? "", h = how(f);
+  after(async () => {
+    const [{ data }, { data: me }] = await Promise.all([sb.from("members").select("*").in("id", got.map((g) => g.member_id)), sb.rpc("me")]);
+    for (const m of ((data ?? []) as Member[]).filter((m) => m.id !== (me as Member | null)?.id && !onLeave(m))) {
+      const g = got.find((x) => x.member_id === m.id)!;
+      const n = g.titles.length;
+      await tell(sb, [m], { title: `${g.urgent ? "URGENT. " : ""}${n === 1 ? "New task" : `${n} new tasks`}`, body: g.titles.join(", "), url: origin }, g.urgent || !!h?.mail, "Open TSB Studio", h?.phone ?? true);
+    }
+  });
+  redirect(back);
+}
+
+/** A task that comes back on the ticked weekdays (1 is Monday). `who` as in addPlan. */
+export async function saveRoutine(f: FormData) {
+  const back = planBack(f), who = str(f, "who"), role = who.startsWith("role:") ? who.slice(5) : null;
+  await run(back, "save_routine", { p_id: idOrNull(f, "id"), p_title: str(f, "title"), p_member: role ? null : who || null, p_role: role, p_days: f.getAll("days").map(Number) });
+  redirect(back);
+}
+
+export async function deleteRoutine(f: FormData) {
+  const back = planBack(f);
+  await run(back, "delete_routine", { p_id: str(f, "id") });
   redirect(back);
 }

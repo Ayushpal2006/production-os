@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { dueDate } from "./score";
 
-export type Role = "pm" | "writer" | "presenter" | "editor" | "senior_editor" | "designer" | "lead";
+export type Role = "pm" | "writer" | "presenter" | "editor" | "senior_editor" | "designer" | "lead" | "hr";
 export type Member = { id: string; org_id: string; name: string; email: string; role: Role; guide_done_at?: string | null; leave_from?: string | null; leave_to?: string | null };
 export type Stage = {
   id: string; kind: "long" | "short"; pos: number; name: string; owner_role: Role;
@@ -42,6 +42,8 @@ export async function session() {
 
 /** Super admins: the project manager and the co-founders have the same powers (decision D-23). Mirrors is_admin() in the database. */
 export const admin = (m: Pick<Member, "role"> | null | undefined) => m?.role === "pm" || m?.role === "lead";
+/** Who runs hiring and follows new people through their guide: the super admins and HR (D-41). Mirrors hire_admin() in the database. */
+export const hirer = (m: Pick<Member, "role"> | null | undefined) => admin(m) || m?.role === "hr";
 
 export const personField: Partial<Record<Role, "writer_id" | "presenter_id" | "editor_id" | "designer_id">> = {
   writer: "writer_id", presenter: "presenter_id", editor: "editor_id", designer: "designer_id",

@@ -1,6 +1,7 @@
 // A live post, its counts and the people behind it: shared by the Leaderboard and the Calendar.
 // Pure functions only: this file is also run by `node --test lib/pieces.test.mjs`.
 import { sameTitle } from "./instagram.ts";
+import { isMain } from "./pages.ts";
 import type { Video } from "./supabase";
 import type { Upload } from "./youtube";
 
@@ -24,8 +25,8 @@ export function merge(saved: Upload[], live: Upload[]): Upload[] {
 }
 
 type Tracked = Pick<Video, "title" | "live_url" | "writer_id" | "presenter_id" | "editor_id" | "designer_id">;
-/** Is this live post the video we track? YouTube by its live link, Instagram by its title. */
-export const isOf = (v: Pick<Video, "title" | "live_url">, u: Upload) => (u.on === "YT" ? !!v.live_url?.includes(u.id) : sameTitle(v.title, u.title));
+/** Is this live post the video we track? YouTube by its live link, Instagram by its title (our own page only: another page can use the same title). */
+export const isOf = (v: Pick<Video, "title" | "live_url">, u: Upload) => (u.on === "YT" ? !!v.live_url?.includes(u.id) : isMain(u) && sameTitle(v.title, u.title));
 
 /** Member ids by job: from the tracked video when there is one, else from the names a manager added to the post. */
 export function peopleOf(u: Upload, videos: Tracked[], credits: Credit[]): Partial<Record<Job, string>> {

@@ -1,9 +1,10 @@
-// What is already live on the channel, from YouTube's public feed (no key needed). About the 15 newest uploads.
-const CHANNEL = "UCQepwC7BNXg-QLWDmYNtf1g";
-const FEED = `https://www.youtube.com/feeds/videos.xml?channel_id=${CHANNEL}`;
+// What is already live on our channels, from YouTube's public feed (no key needed). About the 15 newest uploads of each.
+import { MAIN, PAGES } from "./pages.ts";
 
-/** One thing already live on an account. `kind` is the label on the card; `day` is the date in India. */
-export type Upload = { id: string; title: string; url: string; day: string; kind: string; on: "YT" | "IG"; views?: number; likes?: number; comments?: number };
+const CHANNEL = PAGES.find((p) => p.ig === MAIN)!.yt!;
+
+/** One thing already live on an account. `kind` is the label on the card; `day` is the date in India. `page` is set for our other pages only (lib/pages.ts). */
+export type Upload = { id: string; title: string; url: string; day: string; kind: string; on: "YT" | "IG"; views?: number; likes?: number; comments?: number; page?: string };
 
 const text = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&");
 
@@ -20,10 +21,13 @@ export function parseFeed(xml: string): Upload[] {
 
 /** The newest uploads, refreshed hourly. An empty list when YouTube cannot be reached: the calendar still shows our own plan. */
 export async function uploads(): Promise<Upload[]> {
-  try {
-    const r = await fetch(FEED, { next: { revalidate: 3600 } });
-    return r.ok ? parseFeed(await r.text()) : [];
-  } catch { return []; }
+  const read = async (id: string, page: string) => {
+    try {
+      const r = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`, { next: { revalidate: 3600 } });
+      return r.ok ? parseFeed(await r.text()).map((u) => (page === MAIN ? u : { ...u, page })) : [];
+    } catch { return []; }
+  };
+  return (await Promise.all(PAGES.flatMap((p) => (p.yt ? [read(p.yt, p.ig)] : [])))).flat();
 }
 
 type Item = { id?: string; snippet?: { title?: string; publishedAt?: string }; statistics?: { viewCount?: string } };

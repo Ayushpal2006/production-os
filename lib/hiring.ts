@@ -1,13 +1,21 @@
 // Sums for the hiring pages. Pure: also run by `node --test lib/hiring.test.mjs`.
-export const PATH = ["applied", "screen", "interview", "offer", "hired"] as const;
+export const PATH = ["applied", "screen", "assignment", "interview", "offer", "hired"] as const;
 export const COLUMNS = [...PATH, "rejected"] as const;
 export type HireStage = (typeof COLUMNS)[number];
-export type Job = { id: string; title: string; team: string | null; kind: string; priority: string; status: "open" | "paused" | "closed"; target: string | null; note: string | null };
+export type Job = { id: string; title: string; team: string | null; kind: string; priority: string; status: "open" | "paused" | "closed"; target: string | null; note: string | null; public: boolean; created_at: string };
 export type Person = {
   id: string; job_id: string; name: string; email: string | null; phone: string | null; cv_url: string | null; work_url: string | null;
-  source: string | null; note: string | null; rating: number | null; stage: HireStage; stage_at: string; created_at: string;
+  source: string | null; note: string | null; rating: number | null; stage: HireStage; stage_at: string; created_at: string; keep: boolean; member_id: string | null;
 };
 export type Interview = { id: string; person_id: string; at: string; with_id: string | null; link: string | null };
+/** Something to reuse: an assignment to send, or a question to ask. `role` is free text, empty for every role. */
+export type Bank = { id: string; kind: "assignment" | "question"; role: string | null; title: string; body: string | null; url: string | null };
+/** One assignment given to one person. `handed` waits for a review. `token` is in the candidate's private link, /assignment/<token>. */
+export type Work = {
+  id: string; person_id: string; bank_id: string | null; title: string; body: string | null; url: string | null; due: string | null; token: string;
+  status: "sent" | "handed" | "passed" | "failed"; work_url: string | null; work_note: string | null; sent_at: string; handed_at: string | null;
+  score: number | null; feedback: string | null; reviewed_at: string | null;
+};
 
 const step = (stage: string) => PATH.indexOf(stage as (typeof PATH)[number]); // -1 for rejected
 const days = (from: string, to: number) => Math.max(0, (to - Date.parse(from)) / 864e5);

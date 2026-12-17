@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { guides, type GuideRole } from "@/lib/guide";
-import { admin } from "@/lib/supabase";
+import { hirer } from "@/lib/supabase";
 import { Alert, Shell } from "../ui";
 import { Icon } from "./line-icon";
 import { lastWork, load, progress } from "./load";
@@ -27,7 +27,7 @@ export default async function GuidePage({ searchParams }: PageProps<"/guide">) {
               className={`min-h-10 rounded-full border px-4 py-2 text-sm font-bold ${r === pick ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-white"}`}>{guides[r].title}</Link>
           ))}
         </nav>
-        {admin(me) && <Link href="/guide/review" className="btn-plain min-h-10 px-4 py-2 text-sm">Progress and reviews</Link>}
+        {hirer(me) && <Link href="/guide/review" className="btn-plain min-h-10 px-4 py-2 text-sm">Progress and reviews</Link>}
       </div>
 
       {!pick || !g || !p ? (
