@@ -43,7 +43,8 @@ async function Bell() {
   );
 }
 
-export function Shell({ me, children }: { me: Member; children: React.ReactNode }) {
+/** `wide`: the page uses the whole window, for a screen made of pictures. */
+export function Shell({ me, wide, children }: { me: Member; wide?: boolean; children: React.ReactNode }) {
   return (
     <>
       <header className="glass sticky top-0 z-10 border-b border-slate-200">
@@ -61,7 +62,7 @@ export function Shell({ me, children }: { me: Member; children: React.ReactNode 
           </form>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 pt-6 pb-28">{children}</main>
+      <main className={`mx-auto px-4 pt-6 pb-28 ${wide ? "lg:px-8" : "max-w-6xl"}`}>{children}</main>
       {/* Outside the header: a blurred bar would otherwise trap this fixed bar inside itself. */}
       <Nav bar />
     </>

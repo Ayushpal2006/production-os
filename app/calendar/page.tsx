@@ -8,10 +8,11 @@ import { livePosts } from "@/lib/posts";
 import type { Upload } from "@/lib/youtube";
 import { planOnDay, setCredits, trackLive } from "../actions";
 import { Go } from "../go";
+import { Picture } from "../picture";
 import { Alert, Shell, Tell } from "../ui";
 
 const SHOWS = [["", "All"], ["yt", "YouTube"], ["ig", "Instagram"], ["carousel", "Carousels"], ["planned", "Planned"], ["live", "Live"]] as const;
-const MAX = 3; // cards a day shows before "+N more"
+const MAX = 2; // cards a day shows before "+N more": each has its picture
 // Filled: it is out. Outlined: it is still a plan.
 const LIVE = "bg-emerald-100 text-emerald-900";
 const CAROUSEL = "bg-violet-100 text-violet-900";
@@ -95,14 +96,18 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   );
 
   // One card and its pop-up. The pop-up is the browser's own popover: it opens in the middle and closes on Esc or a tap outside, with no script.
-  const Card = ({ id, title, on, label, tone, day, stat, info, note, children }: { id: string; title: string; on: string[]; label: string; tone: string; day: string | null; stat?: string; info?: React.ReactNode; note?: string; children: React.ReactNode }) => (
+  const Card = ({ id, title, on, label, tone, day, stat, info, note, pic, children }: { pic?: Upload; id: string; title: string; on: string[]; label: string; tone: string; day: string | null; stat?: string; info?: React.ReactNode; note?: string; children: React.ReactNode }) => (
     <li className="min-w-0">
-      <button type="button" popoverTarget={id} title={title} className={`${card} ${tone}`}>
+      <button type="button" popoverTarget={id} title={title} className={`${card} ${tone} ${pic ? "overflow-hidden p-0!" : ""}`}>
+        {pic && <Picture u={pic} className={`w-full ${pic.on === "YT" && pic.kind !== "Short" ? "aspect-video" : "aspect-square"}`} />}
+        <span className={pic ? "block px-2 py-1.5" : "block"}>
         <span className="line-clamp-2 font-semibold [overflow-wrap:anywhere]">{title}</span>
         <span className="mt-0.5 flex items-center gap-1 text-[10px] opacity-80">{on.map(badge)}<span className="truncate">{label}</span></span>
-        {stat && <span className="mt-0.5 block font-bold">{stat}</span>}
+        {stat && <span className="mt-0.5 block text-sm font-bold">{stat}</span>}
+        </span>
       </button>
       <div id={id} popover="auto" className={pop}>
+        {pic && <Picture u={pic} className={`mb-4 rounded-2xl ${pic.on === "YT" && pic.kind !== "Short" ? "aspect-video w-full" : "mx-auto aspect-4/5 w-48"}`} />}
         <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">{on.map(badge)}{label}</p>
         <h2 className="mt-2 [overflow-wrap:anywhere]">{title}</h2>
         {day && <p className="muted mt-1">{longDay(day)}</p>}
@@ -118,7 +123,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
     const out = p.live(v) ? posts.filter((u) => isOf(v, u)) : [];
     return (
     <Card id={`${at}-${v.id}`} title={v.title} on={v.kind === "long" ? ["YT"] : ["YT", "IG"]} label={`${v.kind === "long" ? "Long video" : "Short"} · ${p.stageOf.get(v.stage_id)!.name}`}
-      tone={p.live(v) ? LIVE : v.kind === "long" ? PLAN_LONG : PLAN_SHORT} day={v.planned_publish} stat={score(out)}
+      tone={p.live(v) ? LIVE : v.kind === "long" ? PLAN_LONG : PLAN_SHORT} day={v.planned_publish} stat={score(out)} pic={out.find((u) => u.pic)}
       info={<>{!!out.length && <Counts us={out} />}<Who kind={v.kind} ids={{ writer: v.writer_id, presenter: v.presenter_id, editor: v.editor_id, designer: v.designer_id }} /></>}
       note={p.live(v) ? "Published. The video page has the links and full history." : "Planned publish date. The video page has the links and full history."}>
       <Link href={`/videos/${v.id}`} className="btn">Open video page</Link>
@@ -132,7 +137,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
     const both = u.also ? [u, u.also] : [u];
     const ids = both.map((x) => peopleOf(x, p.videos, credits)).find((x) => Object.keys(x).length) ?? {};
     return (
-    <Card id={`live-${u.id}`} title={u.title} on={u.also ? ["YT", "IG"] : [u.on]} label={`${u.kind} · Live`} tone={u.kind === "Carousel" ? CAROUSEL : LIVE} day={u.day} stat={score(both)}
+    <Card id={`live-${u.id}`} title={u.title} on={u.also ? ["YT", "IG"] : [u.on]} label={`${u.kind} · Live`} tone={u.kind === "Carousel" ? CAROUSEL : LIVE} day={u.day} stat={score(both)} pic={both.find((x) => x.pic)}
       info={<>
         <Counts us={both} />
         <Who kind={u.kind} ids={ids} />
@@ -179,7 +184,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   ];
 
   return (
-    <Shell me={me}>
+    <Shell me={me} wide>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1>Calendar</h1>
         <Link href="/ideas" className={small}>Idea bank: plan from ideas</Link>
@@ -227,7 +232,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
           // Only the coming week is flagged; a month of warnings is noise.
           const noLong = d >= start && d < weekAhead && !here.some((v) => v.kind === "long");
           return (
-            <li key={d} className={`flex min-w-0 gap-3 p-2 max-sm:rounded-2xl max-sm:border max-sm:border-slate-200 sm:min-h-28 sm:flex-col sm:gap-1 ${out ? "bg-slate-50 max-sm:hidden" : "bg-white"} ${!cards.length && (d < start || show) ? "max-sm:hidden" : ""}`}>
+            <li key={d} className={`flex min-w-0 gap-3 p-2 max-sm:rounded-2xl max-sm:border max-sm:border-slate-200 sm:min-h-32 sm:flex-col sm:gap-1 ${out ? "bg-slate-50 max-sm:hidden" : "bg-white"} ${!cards.length && (d < start || show) ? "max-sm:hidden" : ""}`}>
               <div className="flex w-24 shrink-0 items-start justify-between gap-1 sm:w-auto sm:items-center">
                 <p className="text-xs font-semibold text-slate-500">
                   <span className="sm:hidden">{part(d, { weekday: "short" })} </span>

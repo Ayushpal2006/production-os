@@ -20,6 +20,8 @@ export function title(caption: string | undefined | null): string {
 /** A count Instagram gave us. It sends -1 for likes the account hides. */
 const count = (k: "views" | "likes" | "comments", n?: number) => (typeof n === "number" && n >= 0 ? { [k]: n } : {});
 
+const img = (url?: string) => (url ? { img: url } : {});
+
 /** One card. `at` is seconds or a date string. */
 function upload(id: string, caption: string | undefined, url: string, at: string | number, kind: string, views?: number, likes?: number, comments?: number): Upload {
   // Instagram writes the offset as +0000, which not every date reader accepts.
@@ -27,29 +29,29 @@ function upload(id: string, caption: string | undefined, url: string, at: string
   return { id, title: title(caption), url, day: when.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }), kind, on: "IG", ...count("views", views), ...count("likes", likes), ...count("comments", comments) };
 }
 
-type Media = { id?: string; caption?: string; media_type?: string; media_product_type?: string; permalink?: string; timestamp?: string };
+type Media = { media_url?: string; thumbnail_url?: string; id?: string; caption?: string; media_type?: string; media_product_type?: string; permalink?: string; timestamp?: string };
 
 /** Reads the Meta API answer (INSTAGRAM_TOKEN). */
 export function parsePosts(json: { data?: Media[] }): Upload[] {
   return (json.data ?? []).flatMap((m) => {
     if (!m.id || !m.permalink || !m.timestamp) return [];
     const kind = m.media_product_type === "REELS" ? "Reel" : m.media_type === "CAROUSEL_ALBUM" ? "Carousel" : "Post";
-    return [upload(m.id, m.caption, m.permalink, m.timestamp, kind)];
+    return [{ ...upload(m.id, m.caption, m.permalink, m.timestamp, kind), ...img(m.thumbnail_url ?? m.media_url) }];
   });
 }
 
-type Node = { id?: string; shortcode?: string; taken_at_timestamp?: number; product_type?: string; __typename?: string; video_view_count?: number; edge_media_to_comment?: { count?: number }; edge_media_preview_like?: { count?: number }; edge_media_to_caption?: { edges?: { node?: { text?: string } }[] } };
+type Node = { display_url?: string; id?: string; shortcode?: string; taken_at_timestamp?: number; product_type?: string; __typename?: string; video_view_count?: number; edge_media_to_comment?: { count?: number }; edge_media_preview_like?: { count?: number }; edge_media_to_caption?: { edges?: { node?: { text?: string } }[] } };
 
 /** Reads Instagram's public profile answer. */
 export function parseProfile(json: { data?: { user?: { edge_owner_to_timeline_media?: { edges?: { node?: Node }[] } } } }): Upload[] {
   return (json.data?.user?.edge_owner_to_timeline_media?.edges ?? []).flatMap(({ node: n }) => {
     if (!n?.id || !n.shortcode || !n.taken_at_timestamp) return [];
     const kind = n.product_type === "clips" ? "Reel" : n.__typename === "GraphSidecar" ? "Carousel" : "Post";
-    return [upload(n.id, n.edge_media_to_caption?.edges?.[0]?.node?.text, `https://www.instagram.com/${kind === "Reel" ? "reel" : "p"}/${n.shortcode}/`, n.taken_at_timestamp, kind, n.video_view_count, n.edge_media_preview_like?.count, n.edge_media_to_comment?.count)];
+    return [{ ...upload(n.id, n.edge_media_to_caption?.edges?.[0]?.node?.text, `https://www.instagram.com/${kind === "Reel" ? "reel" : "p"}/${n.shortcode}/`, n.taken_at_timestamp, kind, n.video_view_count, n.edge_media_preview_like?.count, n.edge_media_to_comment?.count), ...img(n.display_url) }];
   });
 }
 
-type Item = { ownerUsername?: string; id?: string; caption?: string; url?: string; timestamp?: string; type?: string; productType?: string; videoPlayCount?: number; videoViewCount?: number; likesCount?: number; commentsCount?: number };
+type Item = { displayUrl?: string; ownerUsername?: string; id?: string; caption?: string; url?: string; timestamp?: string; type?: string; productType?: string; videoPlayCount?: number; videoViewCount?: number; likesCount?: number; commentsCount?: number };
 
 /** Reads one Apify result list (apify/instagram-post-scraper). A post by an account that is not ours is left out; one without a name is ours. */
 export function parseApify(items: Item[]): Upload[] {
@@ -57,7 +59,7 @@ export function parseApify(items: Item[]): Upload[] {
     const page = m.ownerUsername?.toLowerCase() ?? HANDLE;
     if (!m.id || !m.url || !m.timestamp || !PAGES.some((p) => p.ig === page)) return [];
     const kind = m.productType === "clips" || m.type === "Video" ? "Reel" : m.type === "Sidecar" ? "Carousel" : "Post";
-    return [{ ...upload(m.id, m.caption, m.url, m.timestamp, kind, m.videoPlayCount ?? m.videoViewCount, m.likesCount, m.commentsCount), ...(page === HANDLE ? {} : { page }) }];
+    return [{ ...upload(m.id, m.caption, m.url, m.timestamp, kind, m.videoPlayCount ?? m.videoViewCount, m.likesCount, m.commentsCount), ...img(m.displayUrl), ...(page === HANDLE ? {} : { page }) }];
   });
 }
 
@@ -72,7 +74,7 @@ export function sameTitle(a: string, b: string): boolean {
 const hourly = { next: { revalidate: 3600 } };
 
 async function viaToken(key: string): Promise<Upload[] | null> {
-  const r = await fetch("https://graph.instagram.com/me/media?fields=id,caption,media_type,media_product_type,permalink,timestamp&limit=50",
+  const r = await fetch("https://graph.instagram.com/me/media?fields=id,caption,media_type,media_product_type,permalink,timestamp,media_url,thumbnail_url&limit=50",
     { headers: { Authorization: `Bearer ${key}` }, ...hourly });
   if (!r.ok) { console.error("instagram refused:", r.status); return null; }
   return parsePosts(await r.json());

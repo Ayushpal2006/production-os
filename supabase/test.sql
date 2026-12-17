@@ -637,4 +637,26 @@ set role anon;
 select pg_temp.fails($q$select cron_plan('wrong', current_date)$q$, 'Not allowed');
 select cron_plan('k1', (now() at time zone 'Asia/Kolkata')::date);
 reset role;
+\i supabase/migrations/0026_thumbs.sql
+set role anon;
+do $$
+begin
+  perform pg_temp.fails($q$select need_thumbs('wrong', array['c'])$q$, 'Not allowed');
+  perform pg_temp.fails($q$select save_thumb('wrong', 'c', 'x')$q$, 'Not allowed');
+  perform pg_temp.fails($q$select post_thumb('c')$q$, 'permission denied');
+  assert need_thumbs('k1', array['c', 'p1']) = array['c', 'p1'];
+  perform save_thumb('k1', 'c', 'aGk=');
+  assert need_thumbs('k1', array['c', 'p1']) = array['p1'], 'a stored picture is not fetched again';
+end $$;
+reset role;
+set role authenticated;
+do $$
+begin
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000002', false);
+  assert post_thumb('c') = 'aGk=' and post_thumb('p1') is null;
+  assert (select (x->>'thumb')::boolean from jsonb_array_elements(posts_data()->'posts') x where x->>'post_id' = 'c');
+  assert not (select (x->>'thumb')::boolean from jsonb_array_elements(posts_data()->'posts') x where x->>'post_id' = 'p1');
+  perform pg_temp.fails('select * from post_thumbs', 'permission denied');
+end $$;
+reset role;
 select 'ALL GATE TESTS PASSED' as result;

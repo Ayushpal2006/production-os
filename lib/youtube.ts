@@ -4,7 +4,7 @@ import { MAIN, PAGES } from "./pages.ts";
 const CHANNEL = PAGES.find((p) => p.ig === MAIN)!.yt!;
 
 /** One thing already live on an account. `kind` is the label on the card; `day` is the date in India. `page` is set for our other pages only (lib/pages.ts). */
-export type Upload = { id: string; title: string; url: string; day: string; kind: string; on: "YT" | "IG"; views?: number; likes?: number; comments?: number; page?: string };
+export type Upload = { id: string; title: string; url: string; day: string; kind: string; on: "YT" | "IG"; views?: number; likes?: number; comments?: number; page?: string; /** Instagram's own picture address. It stops working after some days. */ img?: string; /** What a page shows: set by livePosts(). */ pic?: string };
 
 const text = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&");
 
@@ -28,6 +28,17 @@ export async function uploads(): Promise<Upload[]> {
     } catch { return []; }
   };
   return (await Promise.all(PAGES.flatMap((p) => (p.yt ? [read(p.yt, p.ig)] : [])))).flat();
+}
+
+/** The picture of an upload. Only a Short has the upright one. */
+export const ytPic = (u: Pick<Upload, "id" | "kind">) => `https://i.ytimg.com/vi/${u.id}/${u.kind === "Short" ? "oar2" : "hq720"}.jpg`;
+
+/** YouTube's data does not say what a Short is, but only a Short has an upright picture. Unknown stays "Video". */
+export async function kindOf(id: string): Promise<string> {
+  try {
+    const r = await fetch(ytPic({ id, kind: "Short" }), { method: "HEAD", cache: "no-store" });
+    return r.ok ? "Short" : r.status === 404 ? "Long video" : "Video";
+  } catch { return "Video"; }
 }
 
 type Item = { id?: string; snippet?: { title?: string; publishedAt?: string }; statistics?: { viewCount?: string } };

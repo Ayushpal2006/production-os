@@ -1,4 +1,4 @@
 /* Plain CSS with an lb- prefix: the Tailwind rule in next.config.ts turns *.module.css into plain CSS too, so module names never arrive. */
 .lb-n { font-family: var(--font-display); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; line-height: 1; }
 /* TV: every size in the page is in rem, so one root size makes the whole board fit any TV, 1080p or 4K. */
-@media (min-width: 1024px) { :root:has(.lb-tv) { font-size: min(1.1vw, 1.95vh); } }
+@media (min-width: 1024px) { :root:has(.lb-tv) { font-size: min(1.04vw, 1.85vh); } }
