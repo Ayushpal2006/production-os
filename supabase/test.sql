@@ -669,4 +669,18 @@ begin
   perform pg_temp.fails('select * from post_thumbs', 'permission denied');
 end $$;
 reset role;
+
+\i supabase/migrations/0027_hiring_links.sql
+set role authenticated;
+do $$
+begin
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000007', false); -- HR
+  perform delete_bank(save_bank(null, '{"kind":"link","title":"Form","url":"https://x.in/form"}'));
+  perform pg_temp.fails($q$select save_bank(null, '{"kind":"link","title":"Form"}')$q$, 'Put in the link');
+  perform pg_temp.fails($q$select save_bank(null, '{"kind":"link","title":"Form","url":"javascript:alert(1)"}')$q$, 'must start with https://');
+  perform pg_temp.fails($q$select save_bank(null, '{"kind":"other","title":"Form"}')$q$, 'Pick assignment, question or link');
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000002', false); -- a writer
+  perform pg_temp.fails($q$select save_bank(null, '{"kind":"link","title":"Form","url":"https://x.in/form"}')$q$, 'can use hiring');
+end $$;
+reset role;
 select 'ALL GATE TESTS PASSED' as result;

@@ -3,10 +3,16 @@ import { all, type Bank, type Work } from "@/lib/hiring";
 import { hirer, session } from "@/lib/supabase";
 import { deleteBank, saveBank } from "../../actions";
 import { Go } from "../../go";
-import { Alert } from "../../ui";
+import { Alert, Linked } from "../../ui";
 import { caps } from "../parts";
 
-/** Adds an assignment or a question to the bank, or changes `b`. */
+const words = {
+  assignment: { title: "Title", add: "Add an assignment", hint: "Edit one Short (30 to 40 seconds)" },
+  question: { title: "Question", add: "Add a question", hint: "What do you check before you send a video?" },
+  link: { title: "Name", add: "Add a link", hint: "Application form" },
+};
+
+/** Adds an assignment, a question or a link to the bank, or changes `b`. */
 function BankForm({ kind, b }: { kind: Bank["kind"]; b?: Bank }) {
   const at = b?.id ?? kind;
   const task = kind === "assignment";
@@ -14,20 +20,20 @@ function BankForm({ kind, b }: { kind: Bank["kind"]; b?: Bank }) {
     <form key={JSON.stringify(b)} action={saveBank} className="mt-3 space-y-3">
       <input type="hidden" name="id" value={b?.id ?? ""} />
       <input type="hidden" name="kind" value={kind} />
-      <div><label htmlFor={`title-${at}`}>{task ? "Title" : "Question"}</label><input id={`title-${at}`} name="title" defaultValue={b?.title} placeholder={task ? "Edit one Short (30 to 40 seconds)" : "What do you check before you send a video?"} required /></div>
+      <div><label htmlFor={`title-${at}`}>{words[kind].title}</label><input id={`title-${at}`} name="title" defaultValue={b?.title} placeholder={words[kind].hint} required /></div>
       <div>
         <label htmlFor={`role-${at}`}>Role</label>
         <input id={`role-${at}`} name="role" list="roles" defaultValue={b?.role ?? ""} placeholder="Video editor" aria-describedby={`rolew-${at}`} />
         <p id={`rolew-${at}`} className="mt-1 text-xs text-slate-500">Leave it empty if it fits every role.</p>
       </div>
-      <div><label htmlFor={`body-${at}`}>{task ? "Brief: what to do and how to send it" : "What a good answer covers"}</label><textarea id={`body-${at}`} name="body" rows={task ? 8 : 3} defaultValue={b?.body ?? ""} /></div>
-      {task && <div><label htmlFor={`url-${at}`}>File link, if they need one</label><input id={`url-${at}`} name="url" type="url" pattern="https?://.+" title="A link that starts with https://" placeholder="https://" defaultValue={b?.url ?? ""} /></div>}
-      <Go className="btn w-full">{b ? "Save" : task ? "Add assignment" : "Add question"}</Go>
+      {kind !== "link" && <div><label htmlFor={`body-${at}`}>{task ? "Brief: what to do and how to send it" : "What a good answer covers"}</label><textarea id={`body-${at}`} name="body" rows={task ? 8 : 3} defaultValue={b?.body ?? ""} /></div>}
+      {kind !== "question" && <div><label htmlFor={`url-${at}`}>{task ? "File link, if they need one" : "Link"}</label><input id={`url-${at}`} name="url" type="url" required={kind === "link"} pattern="https?://.+" title="A link that starts with https://" placeholder="https://" defaultValue={b?.url ?? ""} /></div>}
+      <Go className="btn w-full">{b ? "Save" : words[kind].add}</Go>
     </form>
   );
 }
 
-/** Managers and HR: assignments and interview questions to use again and again. */
+/** Managers and HR: assignments, interview questions and links to use again and again. */
 export default async function BankPage({ searchParams }: PageProps<"/hiring/bank">) {
   const { error } = await searchParams;
   const { sb, me } = await session();
@@ -52,10 +58,10 @@ export default async function BankPage({ searchParams }: PageProps<"/hiring/bank
         <h2>{name} ({here.length})</h2>
         <p className="muted">{what}</p>
         <details className="card mt-3 p-4">
-          <summary className="cursor-pointer py-1 font-bold">{kind === "assignment" ? "Add an assignment" : "Add a question"}</summary>
+          <summary className="cursor-pointer py-1 font-bold">{words[kind].add}</summary>
           <BankForm kind={kind} />
         </details>
-        <div className={`mt-5 grid items-start gap-x-3 gap-y-5 ${kind === "assignment" ? "2xl:grid-cols-2" : ""}`}>
+        <div className={`mt-5 grid items-start gap-x-3 gap-y-5 ${kind === "assignment" ? "2xl:grid-cols-2" : kind === "link" ? "sm:grid-cols-2 lg:grid-cols-3" : ""}`}>
           {["", ...roles].map((r) => {
             const list = here.filter((b) => (b.role ?? "") === r);
             return !!list.length && (
@@ -66,8 +72,8 @@ export default async function BankPage({ searchParams }: PageProps<"/hiring/bank
                     <li key={b.id} className="card min-w-0 p-4 text-sm">
                       <p className="text-base leading-snug font-bold [overflow-wrap:anywhere]">{b.title}</p>
                       {kind === "assignment" && <p className="muted mt-0.5">{used(b)}</p>}
-                      {b.body && <p className="mt-2 [overflow-wrap:anywhere] whitespace-pre-line text-slate-700">{b.body}</p>}
-                      {b.url && <a href={b.url} target="_blank" rel="noreferrer" aria-label={`Open the file for ${b.title}`} className="mt-1 inline-block py-2 font-bold underline">Open the file ↗</a>}
+                      {b.body && <p className="mt-2 [overflow-wrap:anywhere] whitespace-pre-line text-slate-700"><Linked text={b.body} /></p>}
+                      {b.url && <a href={b.url} target="_blank" rel="noreferrer" aria-label={`Open ${b.title}`} className="mt-1 inline-block py-2 font-bold underline">{kind === "link" ? "Open" : "Open the file"} ↗</a>}
                       <details className="mt-2">
                         <summary aria-label={`Edit ${b.title}`} className="cursor-pointer py-2.5 font-bold text-slate-600">Edit</summary>
                         <BankForm kind={kind} b={b} />
@@ -99,6 +105,7 @@ export default async function BankPage({ searchParams }: PageProps<"/hiring/bank
         {section("assignment", "Assignments", "Work a candidate does before you meet them.")}
         {section("question", "Interview questions", "Things to ask when you meet them.")}
       </div>
+      <div className="mt-8">{section("link", "Links", "Forms, answers and job descriptions. They also open from the Links button on the board.")}</div>
     </>
   );
 }

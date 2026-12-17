@@ -9,7 +9,7 @@ export type Person = {
 };
 export type Interview = { id: string; person_id: string; at: string; with_id: string | null; link: string | null };
 /** Something to reuse: an assignment to send, or a question to ask. `role` is free text, empty for every role. */
-export type Bank = { id: string; kind: "assignment" | "question"; role: string | null; title: string; body: string | null; url: string | null };
+export type Bank = { id: string; kind: "assignment" | "question" | "link"; role: string | null; title: string; body: string | null; url: string | null };
 /** One assignment given to one person. `handed` waits for a review. `token` is in the candidate's private link, /assignment/<token>. */
 export type Work = {
   id: string; person_id: string; bank_id: string | null; title: string; body: string | null; url: string | null; due: string | null; token: string;

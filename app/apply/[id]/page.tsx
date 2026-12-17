@@ -4,7 +4,7 @@ import type { Job } from "@/lib/hiring";
 import { db } from "@/lib/supabase";
 import { Go } from "../../go";
 import { kinds } from "../../hiring/parts";
-import { Alert } from "../../ui";
+import { Alert, Linked } from "../../ui";
 import { ApplyForm } from "./form";
 import { Frame } from "./frame";
 
@@ -51,7 +51,7 @@ export default async function Apply({ params, searchParams }: PageProps<"/apply/
         <span className="chip bg-indigo-100 text-indigo-800">{kinds[j.kind]}</span>
         {j.team && <span className="chip bg-white text-slate-700">{j.team}</span>}
       </p>
-      {j.note && <section className="mt-5"><h2>What you will do</h2><p className="mt-1 [overflow-wrap:anywhere] whitespace-pre-line">{j.note}</p></section>}
+      {j.note && <section className="mt-5"><h2>What you will do</h2><p className="mt-1 [overflow-wrap:anywhere] whitespace-pre-line"><Linked text={j.note} /></p></section>}
 
       <section className="card mt-6">
         <h2>Apply</h2>

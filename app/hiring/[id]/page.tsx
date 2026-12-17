@@ -5,7 +5,7 @@ import { all, COLUMNS, fits, nextStage, since, whatsapp, type Bank, type Intervi
 import { admin, hirer, session, today, when, type Role as MemberRole } from "@/lib/supabase";
 import { addInterview, addPerson, deleteInterview, deleteJob, deletePerson, keepPerson, movePerson, onboardPerson, pastePeople, recordWork, sendTest, setJobPublic, updatePerson } from "../../actions";
 import { Go } from "../../go";
-import { Alert, Face, roleName, shortDate } from "../../ui";
+import { Alert, Face, Linked, roleName, shortDate } from "../../ui";
 import { CopyLink } from "../board-copy";
 import { Drag } from "../drag";
 import { caps, Column, JobForm, Pop, Roles, Stars, strip } from "../parts";
@@ -70,6 +70,8 @@ export default async function Role({ params, searchParams }: PageProps<"/hiring/
   // Assignments made for this role come first.
   const tests = bank.filter((b) => b.kind === "assignment").sort((a, b) => Number(fits(b.role, j.title)) - Number(fits(a.role, j.title)));
   const questions = bank.filter((b) => b.kind === "question" && fits(b.role, j.title));
+  // What the team opens often: the shared links first, then the brief of each assignment for this role.
+  const links = bank.filter((b) => b.url && b.kind !== "question" && fits(b.role, j.title)).sort((a, b) => Number(a.kind === "assignment") - Number(b.kind === "assignment"));
   const roles = (Object.keys(roleName) as MemberRole[]).filter((r) => admin(me) || !["pm", "lead", "hr"].includes(r));
   const max = Math.max(MAX, Math.floor(Number(q.n)) || 0);
   const origin = `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
@@ -117,8 +119,8 @@ export default async function Role({ params, searchParams }: PageProps<"/hiring/
                 <p className="font-bold [overflow-wrap:anywhere]">{w.title}</p>
                 <p className="muted">Given {when(w.sent_at)}{w.handed_at ? ` · handed in ${when(w.handed_at)}` : ""}</p>
                 <p className="mt-2"><State w={w} /></p>
-                {w.feedback && <p className="mt-2 [overflow-wrap:anywhere] whitespace-pre-line"><b>{w.status === "sent" ? "Asked to fix: " : "Feedback: "}</b>{w.feedback}</p>}
-                {w.work_note && <p className="mt-2 [overflow-wrap:anywhere] whitespace-pre-line"><b>Their note: </b>{w.work_note}</p>}
+                {w.feedback && <p className="mt-2 [overflow-wrap:anywhere] whitespace-pre-line"><b>{w.status === "sent" ? "Asked to fix: " : "Feedback: "}</b><Linked text={w.feedback} /></p>}
+                {w.work_note && <p className="mt-2 [overflow-wrap:anywhere] whitespace-pre-line"><b>Their note: </b><Linked text={w.work_note} /></p>}
                 {(w.work_url || w.status === "handed") && (
                   <p className="mt-2 flex flex-wrap gap-2">
                     {w.status === "handed" && <Link href="/hiring/review" className="btn min-h-10 px-4 py-2 text-sm">Review work</Link>}
@@ -172,7 +174,7 @@ export default async function Role({ params, searchParams }: PageProps<"/hiring/
           </div>
           <dl className="mt-4 grid gap-3 rounded-2xl bg-slate-50 p-4 sm:grid-cols-2">
             {facts.map(([k, v]) => v && <div key={k} className="min-w-0"><dt className={caps}>{k}</dt><dd className="mt-0.5 [overflow-wrap:anywhere]">{v}</dd></div>)}
-            {p.note && <div className="sm:col-span-2"><dt className={caps}>Note</dt><dd className="mt-0.5 [overflow-wrap:anywhere] whitespace-pre-line">{p.note}</dd></div>}
+            {p.note && <div className="sm:col-span-2"><dt className={caps}>Note</dt><dd className="mt-0.5 [overflow-wrap:anywhere] whitespace-pre-line"><Linked text={p.note} /></dd></div>}
           </dl>
           {(p.cv_url || p.work_url) && <p className="mt-3 flex gap-2">{([["CV", p.cv_url], ["Work", p.work_url]] as const).map(([name, url]) => url && <a key={name} href={url} target="_blank" rel="noreferrer" aria-label={`${name} of ${p.name}`} className={small}>{name} ↗</a>)}</p>}
 
@@ -219,7 +221,7 @@ export default async function Role({ params, searchParams }: PageProps<"/hiring/
               <details>
                 <summary className={fold}>Questions to ask ({questions.length})</summary>
                 <ol className="mt-1 list-decimal space-y-2 pl-5">
-                  {questions.map((b) => <li key={b.id} className="[overflow-wrap:anywhere]">{b.title}{b.body && <span className="muted block whitespace-pre-line">{b.body}</span>}{b.url && <a href={b.url} target="_blank" rel="noreferrer" className="block font-bold underline">Open the link</a>}</li>)}
+                  {questions.map((b) => <li key={b.id} className="[overflow-wrap:anywhere]">{b.title}{b.body && <span className="muted block whitespace-pre-line"><Linked text={b.body} /></span>}{b.url && <a href={b.url} target="_blank" rel="noreferrer" className="block font-bold underline">Open the link</a>}</li>)}
                 </ol>
               </details>
             )}
@@ -275,6 +277,7 @@ export default async function Role({ params, searchParams }: PageProps<"/hiring/
       <h1 className="sr-only">{j.title}</h1>
       <Alert error={typeof q.error === "string" ? q.error : undefined} />
       <Roles jobs={jobs} on={id}>
+        <button type="button" popoverTarget="links" className="btn-plain min-h-10 px-4 py-2 text-sm">Links</button>
         <button type="button" popoverTarget="role" className="btn-plain min-h-10 px-4 py-2 text-sm">Role settings</button>
         <button type="button" popoverTarget="add" className="btn min-h-10 px-4 py-2 text-sm">+ Add candidate</button>
       </Roles>
@@ -327,6 +330,13 @@ export default async function Role({ params, searchParams }: PageProps<"/hiring/
             <Go className="btn w-full">Add these people</Go>
           </form>
         </details>
+      </Pop>
+      <Pop id="links" title="Links">
+        <ul className="mt-3 divide-y divide-slate-100">
+          {links.map((b) => <li key={b.id}><a href={b.url!} target="_blank" rel="noreferrer" className="flex min-h-12 items-center justify-between gap-3 rounded-xl px-2 text-base font-bold hover:bg-slate-50"><span className="min-w-0 [overflow-wrap:anywhere]">{b.kind === "assignment" ? `Assignment: ${b.title}` : b.title}</span><span aria-hidden>↗</span></a></li>)}
+        </ul>
+        {!links.length && <p className="muted">No links yet.</p>}
+        <Link href="/hiring/bank" className="mt-3 inline-block py-2 font-bold underline">Add or change links in the Bank</Link>
       </Pop>
       <Pop id="role" title="Role settings">
         <div className="mt-4">

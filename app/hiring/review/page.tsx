@@ -5,7 +5,7 @@ import { all, since, type Job, type Person, type Work } from "@/lib/hiring";
 import { hirer, session, today } from "@/lib/supabase";
 import { recordWork, reviewWork } from "../../actions";
 import { Go } from "../../go";
-import { Alert, shortDate } from "../../ui";
+import { Alert, Linked, shortDate } from "../../ui";
 import { caps } from "../parts";
 import { Copy } from "./copy";
 
@@ -52,11 +52,11 @@ export default async function Review({ searchParams }: PageProps<"/hiring/review
           <h3 className="mt-1 font-display text-2xl leading-tight font-semibold [overflow-wrap:anywhere]">{p.name}</h3>
           <p className="muted [overflow-wrap:anywhere]">For {role(p)}</p>
           {t.work_url && <a href={t.work_url} target="_blank" rel="noreferrer" className="btn mt-4 w-full sm:w-auto">Open the work ↗<span className="sr-only"> of {p.name}, in a new tab</span></a>}
-          {t.work_note && <div className="mt-4 rounded-2xl bg-slate-50 p-4 text-sm"><p className={caps}>Their note</p><p className="mt-1 [overflow-wrap:anywhere] whitespace-pre-line">{t.work_note}</p></div>}
-          {t.feedback && <div className="mt-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900"><p className="font-bold">You asked for this fix before</p><p className="mt-1 [overflow-wrap:anywhere] whitespace-pre-line">{t.feedback}</p></div>}
+          {t.work_note && <div className="mt-4 rounded-2xl bg-slate-50 p-4 text-sm"><p className={caps}>Their note</p><p className="mt-1 [overflow-wrap:anywhere] whitespace-pre-line"><Linked text={t.work_note} /></p></div>}
+          {t.feedback && <div className="mt-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900"><p className="font-bold">You asked for this fix before</p><p className="mt-1 [overflow-wrap:anywhere] whitespace-pre-line"><Linked text={t.feedback} /></p></div>}
           <details className="mt-3 text-sm">
             <summary className="cursor-pointer py-2.5 font-bold [overflow-wrap:anywhere]">Assignment: {t.title}</summary>
-            <p className="[overflow-wrap:anywhere] whitespace-pre-line text-slate-700">{t.body ?? "No brief was written."}</p>
+            <p className="[overflow-wrap:anywhere] whitespace-pre-line text-slate-700"><Linked text={t.body ?? "No brief was written."} /></p>
             {t.url && <a href={t.url} target="_blank" rel="noreferrer" className="mt-1 inline-block py-2 font-bold underline">File for the assignment ↗</a>}
           </details>
           {(p.cv_url || p.work_url) && (
@@ -155,7 +155,7 @@ export default async function Review({ searchParams }: PageProps<"/hiring/review
                   <li key={t.id} className="rounded-2xl bg-slate-50 px-3.5 py-3">
                     <p className="flex items-start justify-between gap-2"><b className="min-w-0 [overflow-wrap:anywhere]">{p.name}</b><span className={`chip shrink-0 ${t.status === "passed" ? "bg-emerald-100 text-emerald-900" : "bg-slate-200 text-slate-800"}`}>{t.status === "passed" ? "Passed" : "Rejected"}</span></p>
                     <p className="muted [overflow-wrap:anywhere]">{t.title} · {role(p)}{t.score ? ` · ${t.score} of 5` : ""}</p>
-                    {t.feedback && <p className="mt-1 [overflow-wrap:anywhere] whitespace-pre-line">{t.feedback}</p>}
+                    {t.feedback && <p className="mt-1 [overflow-wrap:anywhere] whitespace-pre-line"><Linked text={t.feedback} /></p>}
                     {t.work_url && <a href={t.work_url} target="_blank" rel="noreferrer" aria-label={`Open the work of ${p.name}`} className="inline-block py-2 font-bold underline">Open the work ↗</a>}
                   </li>
                 ))}

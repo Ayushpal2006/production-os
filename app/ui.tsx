@@ -3,6 +3,7 @@ import { markRead, setLeave, signOut } from "./actions";
 import { Go } from "./go";
 import { Art } from "./guide/art";
 import { Nav } from "./nav";
+import { linkParts } from "@/lib/links";
 import { admin, db, onLeave, today, type Member, type Role, type Stage, type Video } from "@/lib/supabase";
 
 export { Alert } from "./toast";
@@ -84,6 +85,9 @@ export function Head({ title, art, role, children }: { title: React.ReactNode; a
 export function StageArt({ s, className }: { s: Pick<Stage, "name" | "pos" | "is_check" | "owner_role">; className?: string }) {
   return s.name === "Published" ? <Art name="export" className={className} /> : s.is_check ? <Art name={s.pos > 3 ? "before-you-start" : "facts"} className={className} /> : <Art name="your-job" role={s.owner_role} className={className} />;
 }
+
+/** Typed text with its links made clickable. */
+export const Linked = ({ text }: { text: string }) => <>{linkParts(text).map((p, i) => (p.url ? <a key={i} href={p.url} title={p.url} target="_blank" rel="noreferrer" className="font-bold text-indigo-700 underline">{p.text}&nbsp;↗</a> : p.text))}</>;
 
 /** A round picture with the first letters of a name. The same name always has the same colour. */
 export function Face({ name, className = "h-10 w-10 text-sm" }: { name: string; className?: string }) {

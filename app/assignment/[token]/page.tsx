@@ -3,7 +3,7 @@ import { db } from "@/lib/supabase";
 import { handIn } from "../../actions";
 import { Frame } from "../../apply/[id]/frame";
 import { Go } from "../../go";
-import { Alert, shortDate } from "../../ui";
+import { Alert, Linked, shortDate } from "../../ui";
 
 /** What open_test() gives out: only what the candidate may see. */
 type Open = { name: string; job: string; title: string; body: string | null; url: string | null; due: string | null; status: "sent" | "handed" | "passed" | "failed"; work_url: string | null; fix: string | null };
@@ -74,7 +74,7 @@ export default async function Assignment({ params, searchParams }: PageProps<"/a
       {!handed && t.fix && (
         <section className="mt-5 rounded-3xl border border-amber-300 bg-amber-50 p-5 text-amber-900">
           <h2>What to fix</h2>
-          <p className="mt-1 [overflow-wrap:anywhere] whitespace-pre-line">{t.fix}</p>
+          <p className="mt-1 [overflow-wrap:anywhere] whitespace-pre-line"><Linked text={t.fix} /></p>
         </section>
       )}
       {/* After a fix is asked the first date has usually passed, so it is not shown. */}
@@ -82,7 +82,7 @@ export default async function Assignment({ params, searchParams }: PageProps<"/a
       {(t.body || t.url) && (
         <section className="card mt-5">
           <h2>{handed ? t.title : "What to do"}</h2>
-          {t.body && <p className="mt-2 [overflow-wrap:anywhere] whitespace-pre-line">{t.body}</p>}
+          {t.body && <p className="mt-2 [overflow-wrap:anywhere] whitespace-pre-line"><Linked text={t.body} /></p>}
           {t.url && <a href={t.url} target="_blank" rel="noreferrer" className="btn-plain mt-4 w-full sm:w-auto">Open the file for this assignment ↗</a>}
         </section>
       )}
