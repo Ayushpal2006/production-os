@@ -21,7 +21,7 @@ const said: Record<string, string> = {
   add_task: "Task added", done_task: "Task done", add_idea: "Idea added", plan_idea: "Added to the plan", set_leave: "Leave saved", mark_read: "All read",
   set_credits: "People saved", submit_test: "Sent for review", review_test: "Review saved", save_job: "Role saved", delete_job: "Role deleted",
   move_person: "Moved", delete_person: "Candidate deleted", add_interview: "Interview added", delete_interview: "Interview removed",
-  save_bank: "Saved in the bank", delete_bank: "Deleted from the bank", record_work: "Work added", review_hire_test: "Review saved", onboard_person: "Added to the team",
+  save_bank: "Saved in the bank", delete_bank: "Deleted from the bank", record_work: "Work added", apply_job: "Application sent", hand_in_test: "Work sent", review_hire_test: "Review saved", onboard_person: "Added to the team",
   add_plan: "Added to the plan", drop_plan_item: "Removed", save_routine: "Repeating task saved", delete_routine: "Repeating task removed",
 };
 
@@ -228,7 +228,8 @@ export async function savePush(endpoint: string, p256dh: string, auth: string) {
   const { error } = await sb.rpc("save_push", { p_endpoint: endpoint, p_p256dh: p256dh, p_auth: auth });
   if (error) return error.message;
   const origin = (await headers()).get("origin") ?? "";
-  await push([{ endpoint, p256dh, auth, member_id: me?.id ?? "" }], { title: "TSB Studio", body: "Notifications are on for this device.", url: origin });
+  const { dead, failed } = await push([{ endpoint, p256dh, auth, member_id: me?.id ?? "" }], { title: "TSB Studio", body: "Notifications are on for this device.", url: origin });
+  if (dead.length || failed.length) return `This device is saved, but the test notification was refused: ${failed[0] ?? "the address is no longer valid"}.`;
   return null;
 }
 

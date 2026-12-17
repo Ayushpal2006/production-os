@@ -1,54 +1,31 @@
 import Link from "next/link";
-import { JOBS, jobName, onCamera, peopleOf, short } from "@/lib/pieces";
+import { JOBS, onCamera, peopleOf, short } from "@/lib/pieces";
+import { PAGES, isMain, pageOf } from "@/lib/pages";
 import { livePosts } from "@/lib/posts";
+import { byPage, pieces, type Piece } from "@/lib/rank";
 import { daysAgo, pipeline, session } from "@/lib/supabase";
 import type { Upload } from "@/lib/youtube";
-import { Shell } from "../ui";
 import "./board.css";
 import { Live } from "./live";
 
-const TABS = [["", "All"], ["yt", "YouTube"], ["ig", "Instagram"]] as const;
-const PERIODS = [["7", "Last 7 days", 7], ["", "Last 30 days", 30], ["all", "All we have", 0]] as const;
-const RANK = ["#ffd91a", "#d5dedb", "#f0954a"]; // gold, silver, bronze
+const TABS = [["", "Everything"], ["yt", "YouTube"], ["reels", "Reels"], ["carousels", "Carousels"]] as const;
+const PERIODS = [["7", "7 days", 7], ["", "30 days", 30], ["all", "All time", 0]] as const;
+const fits: Record<string, (u: Upload) => boolean> = { "": () => true, yt: (u) => u.on === "YT", reels: (u) => u.kind === "Reel", carousels: (u) => u.kind === "Carousel" };
 
 /** The first day of a period of n days that ends today, in India. No days means no limit. */
 const since = (n: number) => (n ? new Date(daysAgo(n - 1)).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : "");
-const order = (i: number) => ({ "--i": i }) as React.CSSProperties;
 
-type Line = { id: string; title: string; url?: string; note?: React.ReactNode; n: number };
+const hasPic = (p: Piece) => p.parts.some((u) => u.on === "YT");
 
-const Count = ({ n, unit, className }: { n: number; unit: string; className: string }) =>
-  <span title={`${n.toLocaleString("en-IN")} ${unit}`} className={`num shrink-0 lining-nums tabular-nums ${className}`}>{short(n)}<span className="sr-only"> {unit}</span></span>;
-
-function Panel({ name, note, unit, lines, empty, tv }: { name: string; note: string; unit: string; lines: Line[]; empty: string; tv: boolean }) {
-  return (
-    <section className="lb-panel flex min-w-0 flex-col rounded-3xl p-4">
-      <h2 className="lb-head text-[#ffd91a]">{name}</h2>
-      <p className={`text-xs text-white/60 ${tv ? "truncate" : ""}`}>{note}</p>
-      {lines.length ? (
-        <ol className={`mt-2 ${tv ? (lines[0].note ? "grid flex-1 grid-rows-4" : "space-y-1") : ""}`}>
-          {lines.map((l, i) => (
-            <li key={l.id} style={order(i)} className={`lb-rise flex items-center gap-3 ${tv ? "" : "py-2"}`}>
-              <span className="lb-head w-6 shrink-0 text-center text-xl" style={{ color: RANK[i] ?? "rgb(255 255 255 / 0.6)" }}>{i + 1}</span>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-3">
-                  {l.url ? <a href={l.url} target="_blank" rel="noreferrer" title={l.title} className={`min-w-0 flex-1 text-sm font-bold hover:underline ${tv ? "line-clamp-2 leading-tight" : "truncate"}`}>{l.title}</a> : <p className="min-w-0 flex-1 truncate text-sm font-bold">{l.title}</p>}
-                  <Count n={l.n} unit={unit} className="text-xl" />
-                </div>
-                {l.note && <div className="mt-1 text-xs text-white/65">{l.note}</div>}
-                {l.note && (
-                  <div aria-hidden className="mt-1.5 h-1 rounded-full bg-white/8">
-                    <div className="lb-bar h-full rounded-full" style={{ width: `${(100 * l.n) / (lines[0].n || 1)}%`, background: RANK[i] ?? "#00d579" }} />
-                  </div>
-                )}
-              </div>
-            </li>
-          ))}
-        </ol>
-      ) : <p className="mt-4 rounded-2xl bg-white/5 px-4 py-6 text-center text-sm text-white/65">{empty}</p>}
-    </section>
-  );
+/** The picture of a video. Instagram's picture links stop working after some days, so a post that is only there gets a plain tile. */
+function Thumb({ p, className }: { p: Piece; className: string }) {
+  const yt = p.parts.find((u) => u.on === "YT");
+  return yt ? <img src={`https://i.ytimg.com/vi/${yt.id}/hqdefault.jpg`} alt="" loading="lazy" className={`aspect-video bg-slate-200 object-cover ${className}`} />
+    : <span aria-hidden className={`aspect-video bg-slate-200 ${className}`} />;
 }
+
+const N = ({ n, unit, className = "" }: { n: number; unit: string; className?: string }) =>
+  <span title={`${n.toLocaleString("en-IN")} ${unit}`} className={`lb-n shrink-0 ${className}`}>{short(n)}<span className="sr-only"> {unit}</span></span>;
 
 /** Open to every member: which posts got the most views. Channel totals stay on /views, for managers. People are ranked only for being on camera, never for writing or editing. */
 export default async function Leaderboard({ searchParams }: PageProps<"/leaderboard">) {
@@ -58,90 +35,106 @@ export default async function Leaderboard({ searchParams }: PageProps<"/leaderbo
 
   const tv = q.tv === "1";
   const on = TABS.find(([k]) => k === q.on)?.[0] ?? "";
+  const page = PAGES.find((p) => p.ig === q.pg);
   const [period, periodName, days] = PERIODS.find(([k]) => k === q.p) ?? PERIODS[1];
-  const href = (o: { on?: string; p?: string; tv?: boolean }) => {
-    const s = new URLSearchParams(Object.entries({ on: o.on ?? on, p: o.p ?? period, tv: (o.tv ?? tv) ? "1" : "" }).filter(([, v]) => v)).toString();
+  const href = (o: { on?: string; p?: string; pg?: string; tv?: boolean }) => {
+    const s = new URLSearchParams(Object.entries({ on: o.on ?? on, p: o.p ?? period, pg: o.pg ?? page?.ig ?? "", tv: (o.tv ?? tv) ? "1" : "" }).filter(([, v]) => v)).toString();
     return `/leaderboard${s ? `?${s}` : ""}`;
   };
 
-  const rows = tv ? 4 : 10;
-  const name = (id?: string) => members.find((m) => m.id === id)?.name;
-  const shown = posts.filter((u) => !on || u.on === on.toUpperCase());
-  const within = (n: number) => shown.filter((u) => u.day >= since(n));
-  const top = (list: Upload[], by: "views" | "likes") => list.filter((u) => u[by] !== undefined).sort((a, b) => b[by]! - a[by]!);
-  const credit = (u: Upload) => {
-    const p = peopleOf(u, videos, credits);
-    // Across a room there is space for first names only.
-    if (tv) return [...new Set(JOBS.flatMap((j) => name(p[j])?.split(" ")[0] ?? []))].join(", ");
-    return JOBS.flatMap((j) => (name(p[j]) ? `${jobName(j, u.kind)}: ${name(p[j])}` : [])).join(" · ");
+  const by = on === "carousels" ? "likes" : "views";
+  const from = since(days);
+  const inPeriod = posts.filter((u) => u.day >= from && (!page || pageOf(u)?.ig === page.ig));
+  const shown = inPeriod.filter(fits[on]);
+  const [first, ...rest] = pieces(shown, by).slice(0, tv ? 8 : 12);
+  // With no picture in the whole list, a column of empty tiles would say nothing.
+  const pics = rest.some(hasPic);
+  const uncounted = shown.filter((u) => u.views === undefined && u.kind === "Reel").length;
+  const faces = onCamera(inPeriod, videos, credits).flatMap((x) => { const m = members.find((y) => y.id === x.id); return m ? [{ ...x, name: m.name, you: m.id === me.id }] : []; }).slice(0, 5);
+  const pages = byPage(posts, from);
+
+  /** Where it is, with the count of each place when there are two, then the page and the people. */
+  const about = (p: Piece) => {
+    const jobs = p.parts.map((u) => peopleOf(u, videos, credits));
+    const names = [...new Set(JOBS.flatMap((j) => jobs.map((x) => members.find((m) => m.id === x[j])?.name.split(" ")[0] ?? "")))].filter(Boolean);
+    const where = p.parts.length > 1 ? p.parts.map((u) => `${u.kind} ${short(u[by]!)}`).join(" + ") : p.parts[0].kind === "Video" ? "YouTube" : p.parts[0].kind;
+    return [where, isMain(p.parts[0]) ? "" : pageOf(p.parts[0])?.name, names.join(", ")].filter(Boolean).join(" · ");
   };
-  const chip = (u: Upload) => <span className={`chip shrink-0 px-2 py-0.5 text-white ${u.on === "YT" ? "bg-red-700" : "bg-pink-700"}`}>{tv ? u.on : u.on === "YT" ? "YouTube" : "Instagram"} {u.kind}</span>;
-  const line = (u: Upload, by: "views" | "likes"): Line => ({
-    id: u.on + u.id, title: u.title, url: u.url, n: u[by]!,
-    note: <span className={`flex items-center gap-x-2 gap-y-1 ${tv ? "" : "flex-wrap"}`}>{chip(u)}<span title={credit(u)} className={tv ? "truncate" : ""}>{credit(u)}</span></span>,
-  });
+  const tab = (active: boolean) => `flex min-h-10 items-center border-b-2 text-[0.95rem] font-bold whitespace-nowrap ${active ? "border-slate-900 text-slate-900" : "border-transparent text-slate-500 hover:text-slate-900"}`;
 
-  const chosen = within(days);
-  const podium = top(chosen, "views").slice(0, 3);
-  const faces = onCamera(chosen, videos, credits).flatMap((x) => (name(x.id) ? { id: x.id, title: name(x.id)!, n: x.views, note: tv ? undefined : `${x.posts} post${x.posts === 1 ? "" : "s"}` } : [])).slice(0, tv ? 3 : 10);
-  const carousels = top(chosen.filter((u) => u.kind === "Carousel"), "likes").slice(0, rows);
-  const pill = (active: boolean) => `rounded-full px-3 py-2 text-sm whitespace-nowrap sm:px-4 font-bold transition-colors ${active ? "bg-[#ffd91a] text-[#012816]" : "text-white/75 hover:bg-white/10 hover:text-white"}`;
-  const group = "flex max-w-full overflow-x-auto rounded-full bg-white/8 p-1";
-
-  const camera = <Panel tv={tv} name="On camera" note={`${periodName}. Views of posts they present.`} unit="views" lines={faces} empty="No post in this period has a presenter's name on it yet." />;
-  const board = (
-    <div className={`lb-board ${tv ? "lb-tv flex min-h-dvh flex-col gap-3 p-4 lg:h-dvh lg:overflow-hidden" : "space-y-4 rounded-3xl p-3 sm:p-6"}`}>
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <h1 className="lb-head mr-auto text-3xl sm:text-4xl"><span className="text-[#ffd91a]">Most</span> viewed</h1>
-        <nav aria-label="Platform" className={group}>{TABS.map(([k, n]) => <Link key={k} href={href({ on: k })} aria-current={on === k ? "page" : undefined} className={pill(on === k)}>{n}</Link>)}</nav>
-        <nav aria-label="Period for the top 3" className={group}>{PERIODS.map(([k, n]) => <Link key={k} href={href({ p: k })} aria-current={period === k ? "page" : undefined} className={pill(period === k)}>{n}</Link>)}</nav>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <p className="text-sm text-white/65">
-          Posts published in each period, ranked by all the views they have so far.
-          {igDown && on !== "yt" && <span className="font-bold text-[#ffd91a]"> Instagram cannot be read right now, so its numbers are the last ones we saved.</span>}
-        </p>
-        <div className="flex items-center gap-4"><Live /><Link href={href({ tv: !tv })} className={`rounded-full bg-white/8 px-4 py-2 text-sm font-bold hover:bg-white/15 ${tv ? "" : "hidden sm:block"}`}>{tv ? "Exit TV" : "TV screen"}</Link></div>
-      </div>
-
-      {shown.length ? (
-        <>
-          <div className={tv ? "grid gap-3 lg:grid-cols-4" : ""}>
-            <section aria-label={`Top 3, ${periodName.toLowerCase()}`} className={tv ? "lg:col-span-3" : ""}>
-              {podium.length ? (
-                <ol className={`grid h-full gap-3 sm:grid-cols-3 ${tv ? "" : "items-end"}`}>
-                  {podium.map((u, i) => (
-                    <li key={u.on + u.id} style={{ ...order(i * 2), ...(i ? { borderColor: `${RANK[i]}66` } : { background: RANK[0] }) }}
-                      className={`lb-rise flex min-w-0 flex-col rounded-3xl border border-transparent sm:row-start-1 ${tv ? "p-4" : `p-5 ${["sm:min-h-56", "sm:min-h-48", "sm:min-h-44"][i]}`} ${["text-[#012816] sm:col-start-2", "lb-panel sm:col-start-1", "lb-panel sm:col-start-3"][i]}`}>
-                      <div className="flex items-start justify-between gap-3">
-                        <span className={`lb-head leading-none ${tv ? "text-4xl" : "text-5xl"}`} style={i ? { color: RANK[i] } : undefined}>{i + 1}</span>
-                        {chip(u)}
-                      </div>
-                      <a href={u.url} target="_blank" rel="noreferrer" title={u.title} className="mt-2 line-clamp-2 font-bold leading-snug hover:underline">{u.title}</a>
-                      <p className="mt-1 text-xs opacity-75">{credit(u)}</p>
-                      <p className="mt-auto flex items-baseline gap-2 pt-2"><Count n={u.views!} unit="views" className={i ? "text-4xl" : "text-5xl"} /><span aria-hidden className="text-sm font-bold opacity-75">views</span></p>
-                    </li>
-                  ))}
-                </ol>
-              ) : <p className="lb-panel grid h-full place-items-center rounded-3xl px-4 py-10 text-center text-white/65">No post with a view count was published in this period. Choose a longer one above.</p>}
-            </section>
-            {tv && camera}
-          </div>
-          <div className={`grid ${tv ? `min-h-0 flex-1 gap-3 ${on === "yt" ? "lg:grid-cols-3" : "lg:grid-cols-4"}` : "gap-4 lg:grid-cols-2"}`}>
-            {PERIODS.map(([k, n, d]) => <Panel key={k} tv={tv} name={n} note={d ? "By views" : "Every post we have numbers for, by views"} unit="views" lines={top(within(d), "views").slice(0, rows).map((u) => line(u, "views"))} empty="No post with a view count was published in this period." />)}
-            <div className={tv ? "contents" : "min-w-0 space-y-4"}>
-              {!tv && camera}
-              {on !== "yt" && <Panel tv={tv} name="Carousels, by likes" note={`${periodName}. They have no view count.`} unit="likes" lines={carousels.map((u) => line(u, "likes"))} empty="No carousel with a like count in this period." />}
-            </div>
-          </div>
-        </>
-      ) : (
-        <div className="lb-panel rounded-3xl px-4 py-16 text-center">
-          <p className="lb-head text-2xl">No posts yet</p>
-          <p className="mt-2 text-sm text-white/65">Numbers show here once a post is live and has been read. This page checks again by itself.</p>
+  return (
+    <main className={`px-4 pt-5 pb-12 sm:px-8 lg:px-10 ${tv ? "lb-tv lg:h-dvh lg:overflow-hidden lg:pb-0" : ""}`}>
+      <Live />
+      <header className="flex flex-wrap items-end gap-x-10 gap-y-3 border-b border-slate-300">
+        <div className="mr-auto pb-4">
+          {!tv && <Link href="/" className="inline-flex min-h-10 items-center text-sm font-bold text-slate-500 hover:text-slate-900">← TSB Studio</Link>}
+          <h1>{page ? page.name : "Leaderboard"}</h1>
         </div>
-      )}
-    </div>
+        <nav aria-label="What to rank" className="flex max-w-full gap-6 overflow-x-auto">{TABS.map(([k, n]) => <Link key={k} href={href({ on: k })} aria-current={on === k ? "page" : undefined} className={tab(on === k)}>{n}</Link>)}</nav>
+        <nav aria-label="Posted in the last" className="flex gap-6">{PERIODS.map(([k, n]) => <Link key={k} href={href({ p: k })} aria-current={period === k ? "page" : undefined} className={tab(period === k)}>{n}</Link>)}</nav>
+      </header>
+      {igDown && <p className="mt-4 text-sm font-bold text-amber-900">Instagram cannot be read right now, so its numbers are the last ones we saved.</p>}
+
+      <div className="mt-8 grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)_minmax(0,2.6fr)]">
+        {first ? (
+          <>
+            <section aria-label="First place">
+              <a href={first.parts[0].url} target="_blank" rel="noreferrer" className="group block">
+                {hasPic(first) && <Thumb p={first} className="mb-6 w-full rounded-2xl" />}
+                <p className="flex items-baseline gap-3"><N n={first.n} unit={by} className="text-7xl xl:text-8xl" /><span aria-hidden className="text-lg font-bold text-slate-500">{by}</span></p>
+                <h2 className="mt-4 max-w-[22ch] text-2xl leading-tight group-hover:underline xl:text-3xl">{first.title}</h2>
+                <p className="muted mt-2">{about(first)}</p>
+              </a>
+            </section>
+            <ol start={2} aria-label="The next ones" className="-mt-3">
+              {rest.map((p, i) => (
+                <li key={p.id} className="border-b border-slate-200 last:border-0">
+                  <a href={p.parts[0].url} target="_blank" rel="noreferrer" className="group flex items-center gap-4 py-3">
+                    <span className="lb-n w-6 shrink-0 text-slate-500">{i + 2}</span>
+                    {pics && <Thumb p={p} className="hidden w-24 shrink-0 rounded-lg sm:block" />}
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 leading-snug font-bold group-hover:underline">{p.title}</span>
+                      <span className="muted mt-0.5 block truncate">{about(p)}</span>
+                    </span>
+                    <N n={p.n} unit={by} className="text-2xl" />
+                  </a>
+                </li>
+              ))}
+              {!rest.length && <li className="muted py-3">Nothing else in this period yet.</li>}
+            </ol>
+          </>
+        ) : (
+          <p className="text-lg text-slate-600 lg:col-span-2">
+            {uncounted ? `${uncounted} ${uncounted === 1 ? "Reel was" : "Reels were"} posted in this period, but no view count has been read yet.` : `Nothing with a count was posted in this period. Choose a longer one above.`}
+          </p>
+        )}
+
+        <aside className="grid content-start gap-10 sm:grid-cols-2 lg:col-span-2 xl:col-span-1 xl:grid-cols-1">
+          <section>
+            <h2 className="text-lg">Our pages</h2>
+            <p className="muted">Views of what they posted, {days ? `last ${periodName}` : "all time"}</p>
+            <ul className="mt-3">
+              {pages.map((x) => (
+                <li key={x.page.ig}>
+                  <Link href={href({ pg: page?.ig === x.page.ig ? "" : x.page.ig })} aria-current={page?.ig === x.page.ig ? "page" : undefined} className={`flex min-h-10 items-center justify-between gap-3 hover:underline ${page?.ig === x.page.ig ? "font-bold" : ""}`}>
+                    <span className="truncate">{x.page.name}</span>
+                    {x.views !== undefined ? <N n={x.views} unit="views" /> : <span className="shrink-0 text-sm text-slate-500">{x.posts ? "no count yet" : x.read ? "no posts" : "not read yet"}</span>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {page && <Link href={href({ pg: "" })} className="mt-1 inline-flex min-h-10 items-center text-sm font-bold underline">Show all pages</Link>}
+          </section>
+          {!!faces.length && (
+            <section>
+              <h2 className="text-lg">On camera</h2>
+              <p className="muted">Views of posts they present</p>
+              <ul className="mt-3">{faces.map((f) => <li key={f.id} className="flex min-h-10 items-center justify-between gap-3"><span className="truncate">{f.name}{f.you ? " (you)" : ""}</span><N n={f.views} unit="views" /></li>)}</ul>
+            </section>
+          )}
+          <Link href={href({ tv: !tv })} className="hidden min-h-10 items-center text-sm font-bold text-slate-500 hover:text-slate-900 lg:flex">{tv ? "Leave TV view" : "Open on a TV"}</Link>
+        </aside>
+      </div>
+    </main>
   );
-  return tv ? <main>{board}</main> : <Shell me={me}>{board}</Shell>;
 }

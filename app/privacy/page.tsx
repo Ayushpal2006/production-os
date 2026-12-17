@@ -4,7 +4,7 @@ export default function Privacy() {
   return (
     <main className="mx-auto max-w-2xl px-4 py-12">
       <h1>Privacy</h1>
-      <p className="muted mt-1">TSB Studio is an internal tool for video production teams. Last updated 30 November 2026.</p>
+      <p className="muted mt-1">TSB Studio is an internal tool for video production teams. Last updated 17 December 2026.</p>
       <div className="card mt-6 space-y-4 text-sm leading-relaxed">
         <section>
           <h2>What we store</h2>
@@ -22,6 +22,14 @@ export default function Privacy() {
           <p className="mt-1">
             Only members of your own team. Records of work sent back for a fix are visible to the person concerned, the person who raised
             it, the project manager and co-founders.
+          </p>
+        </section>
+        <section>
+          <h2>If you apply to work with us</h2>
+          <p className="mt-1">
+            We store what you send: your name, email address, phone number, links to your CV and work, your answers, your assignment and our
+            review of it. Only the project manager, the founders and HR see it. We use it only for hiring, and may keep it to ask you about
+            another role later. To have it deleted, reply to the email you got from us, or write to the person who sent you the link.
           </p>
         </section>
         <section>

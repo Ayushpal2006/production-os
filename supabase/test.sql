@@ -565,6 +565,8 @@ begin
   assert add_people(j, '[{"name":"C","email":"c@x.in","work_url":"https://drive.google.com/c"},{"name":"D"}]', 'assignment', k) = 2;
   assert (select status from hire_tests x join hire_people h on h.id = x.person_id where h.name = 'C') = 'handed';
   assert (select status from hire_tests x join hire_people h on h.id = x.person_id where h.name = 'D') = 'sent';
+  perform move_person((select id from hire_people where name = 'C'), 'rejected');
+  assert (select status from hire_tests x join hire_people h on h.id = x.person_id where h.name = 'C') = 'failed', 'a rejected person leaves no open assignment';
   -- onto the team
   select id into c from hire_people where name = 'D';
   perform pg_temp.fails(format($q$select onboard_person(%L, 'editor')$q$, c), 'Add their email');

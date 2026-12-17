@@ -26,13 +26,17 @@ const heads: [keyof SheetRow, RegExp][] = [
   ["work_url", /portfolio|work (link|sample)|showreel|reel|drive/i], ["source", /source|hear about|found us/i], ["name", /name/i],
 ];
 
+// Finished test work comes before a portfolio when a sheet has both; the portfolio link then stays in the note.
+const handed = /assignment|submission|submitted|test task/i;
+
 /** Reads the heading row to find the columns. A column it does not know goes into the note, so no answer is lost. */
 export function parseSheet(text: string): { rows: SheetRow[]; error?: string } {
   const [top, ...body] = cells(text);
   if (!top || !body.length) return { rows: [], error: "Paste the heading row and at least one person" };
   const used = new Set<keyof SheetRow>();
+  const work = top.find((h) => handed.test(h) && !/date|time|status|score/i.test(h));
   const cols = top.map((h) => {
-    const k = heads.find(([key, re]) => !used.has(key) && re.test(h))?.[0];
+    const k = work !== undefined && h === work && !used.has("work_url") ? "work_url" : heads.find(([key, re]) => !used.has(key) && (key !== "work_url" || work === undefined) && re.test(h))?.[0];
     if (k) used.add(k);
     return k;
   });

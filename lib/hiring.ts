@@ -2,7 +2,7 @@
 export const PATH = ["applied", "screen", "assignment", "interview", "offer", "hired"] as const;
 export const COLUMNS = [...PATH, "rejected"] as const;
 export type HireStage = (typeof COLUMNS)[number];
-export type Job = { id: string; title: string; team: string | null; kind: string; priority: string; status: "open" | "paused" | "closed"; target: string | null; note: string | null; public: boolean; created_at: string };
+export type Job = { id: string; title: string; team: string | null; kind: string; priority: string; status: "open" | "paused" | "closed"; target: string | null; note: string | null; public: boolean; created_by: string | null; created_at: string };
 export type Person = {
   id: string; job_id: string; name: string; email: string | null; phone: string | null; cv_url: string | null; work_url: string | null;
   source: string | null; note: string | null; rating: number | null; stage: HireStage; stage_at: string; created_at: string; keep: boolean; member_id: string | null;
@@ -44,6 +44,27 @@ export function funnel(people: Pick<Person, "id" | "stage">[], moves: { person_i
 export function daysToHire(people: Pick<Person, "stage" | "stage_at" | "created_at">[]) {
   const hired = people.filter((p) => p.stage === "hired");
   return hired.length ? Math.round(hired.reduce((s, p) => s + days(p.created_at, Date.parse(p.stage_at)), 0) / hired.length) : null;
+}
+
+/** Where people come from, biggest first, and how many of them were hired. "instagram" and "Instagram " are one place. */
+export function sources(people: Pick<Person, "source" | "stage">[]) {
+  const by = new Map<string, { name: string; count: number; hired: number }>();
+  for (const p of people) {
+    const name = p.source?.trim() || "Not known", k = name.toLowerCase();
+    const s = by.get(k) ?? { name, count: 0, hired: 0 };
+    by.set(k, { ...s, count: s.count + 1, hired: s.hired + Number(p.stage === "hired") });
+  }
+  return [...by.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+}
+
+const jobWords = (s: string) => (s.toLowerCase().match(/[\p{L}\d]+/gu) ?? []).map((w) => w.replace(/s$/, "")).filter((w) => w.length > 1 && !/^(senior|junior|intern|lead|head|and|for|of|the)$/.test(w));
+/** Is something in the bank meant for this role? One shared word is enough ("Video editor" fits "Senior editor"), and no role means every role. */
+export const fits = (role: string | null, title: string) => !role || jobWords(role).some((w) => jobWords(title).includes(w));
+
+/** Opens WhatsApp with a ready message. A number of 10 digits is Indian. Null when the number cannot be right. */
+export function whatsapp(phone: string | null, text: string) {
+  const d = (phone ?? "").replace(/\D/g, "").replace(/^0+/, "");
+  return d.length < 10 || d.length > 15 ? null : `https://wa.me/${d.length === 10 ? `91${d}` : d}?text=${encodeURIComponent(text)}`;
 }
 
 /** Interviews still to come, soonest first. One stays for an hour after its start, so a late joiner finds the link. Rejected people are left out. */

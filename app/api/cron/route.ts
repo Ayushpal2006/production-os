@@ -13,7 +13,8 @@ type Data = {
 /**
  * Morning run, 9:00 in India (see vercel.json). Each person gets one message with all of today's work: what is overdue, urgent, undated
  * or due today, and a count of what can wait. Designers hear about tomorrow's thumbnails, and project managers get the team's
- * overdue list, plus a weekly summary on Mondays.
+ * overdue list, plus a weekly summary on Mondays. It also drafts the day's repeating tasks (cron_plan) and tells project managers, first
+ * in their message, that the plan waits for approval or that nothing is planned. The team gets no task before a manager approves.
  * Evening run, 7:00 pm (/api/cron/evening): project managers get one line on what was finished today and what is stuck.
  */
 export async function GET(request: NextRequest) {
@@ -28,9 +29,15 @@ export async function GET(request: NextRequest) {
   const tomorrow = dueDate(now, -1)!;
   const weekAgo = dueDate(now, 7)!;
   const evening = request.nextUrl.pathname.endsWith("/evening");
-  const monday = new Date(`${now}T12:00:00Z`).getUTCDay() === 1;
+  const weekday = new Date(`${now}T12:00:00Z`).getUTCDay();
+  const monday = weekday === 1;
   const sent = { people: 0, mails: 0, pushes: 0 };
   const day = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+
+  // The morning plan. A failure here is logged and never blocks the messages below.
+  const plan = evening ? null : await sb.rpc("cron_plan", { p_key: key, p_day: now });
+  if (plan?.error) console.error("morning plan failed:", plan.error.message);
+  const plans = (plan?.data ?? {}) as Record<string, { draft: number; sent: number }>;
 
   for (const org of new Set(d.channels.map((c) => c.org_id))) {
     const channelIds = new Set(d.channels.filter((c) => c.org_id === org).map((c) => c.id));
@@ -72,6 +79,12 @@ export async function GET(request: NextRequest) {
     const pms = members.filter((m) => m.role === "pm");
     for (const m of pms) for (const line of team) if (!mine.get(m.id)?.includes(line)) add(m.id, line);
 
+    const dayPlan = plans[org];
+    const planLine = !dayPlan ? null
+      : dayPlan.draft ? `Morning plan: ${dayPlan.draft} ${dayPlan.draft === 1 ? "task waits" : "tasks wait"} for your approval. Open Today's plan.`
+      : !dayPlan.sent && weekday !== 0 ? "Morning plan: no tasks are planned for today. Open Today's plan to add them." : null;
+    if (planLine) for (const m of pms) add(m.id, planLine);
+
     if (evening) {
       const done = d.events.filter((e) => e.kind === "advance" && e.actor_id && istDate(e.at) === now && videos.some((v) => v.id === e.video_id));
       const late = team.filter((l) => l.startsWith("Overdue"));
@@ -111,16 +124,17 @@ export async function GET(request: NextRequest) {
       const lines = mine.get(m.id);
       if (!lines || onLeave(m)) continue; // no morning message during leave
       sent.people++;
-      // Urgent first, then overdue, then the rest of today.
-      const rank = (l: string) => (/^urgent/i.test(l) ? 0 : l.startsWith("Overdue") ? 1 : 2);
+      // The plan first, then urgent, then overdue, then the rest of today.
+      const rank = (l: string) => (l === planLine ? -1 : /^urgent/i.test(l) ? 0 : l.startsWith("Overdue") ? 1 : 2);
       lines.sort((a, b) => rank(a) - rank(b));
       const title = lines.length === 1 ? lines[0] : `${lines.length} things need you today`;
+      const url = planLine && lines[0] === planLine ? `${origin}/plan` : origin;
       const n = later.get(m.id);
       const all = n ? [...lines, `Later: ${n} more ${n === 1 ? "is" : "are"} with you, not due today.`] : lines;
-      if (await sendMail(m.email, lines.length === 1 ? "1 thing needs you today" : title, all, origin)) sent.mails++;
+      if (await sendMail(m.email, lines.length === 1 ? "1 thing needs you today" : title, all, url)) sent.mails++;
       const subs = d.subs.filter((s) => s.member_id === m.id);
       // shortcut: dead addresses are left in place here; the next hand-over that reaches them removes them.
-      await push(subs, { title: "TSB Studio", body: lines.length === 1 ? lines[0] : `${title}: ${lines[0]}`, url: origin });
+      await push(subs, { title: "TSB Studio", body: lines.length === 1 ? lines[0] : `${title}: ${lines[0]}`, url });
       sent.pushes += subs.length;
     }
   }

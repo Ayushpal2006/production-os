@@ -9,10 +9,11 @@ export type Msg = { title: string; body: string; url: string };
 /** Phone notifications are off until the private key is set on the server. */
 export const pushReady = () => !!process.env.VAPID_PRIVATE_KEY;
 
-/** Sends one notification to each phone or browser. Returns the addresses that no longer exist. */
+/** Sends one notification to each phone or browser. Returns the addresses that no longer exist, and why any other send failed. */
 export async function push(subs: Sub[], msg: Msg) {
-  if (!pushReady() || !subs.length) return [];
-  const dead: string[] = [];
+  const dead: string[] = [], failed: string[] = [];
+  if (!subs.length) return { dead, failed };
+  if (!pushReady()) return { dead, failed: ["the server key is not set"] };
   await Promise.all(subs.map(async (s) => {
     try {
       await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(msg), {
@@ -20,11 +21,14 @@ export async function push(subs: Sub[], msg: Msg) {
         vapidDetails: { subject: "https://production-os-blush.vercel.app", publicKey: VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY! },
       });
     } catch (e) {
-      const code = (e as { statusCode?: number }).statusCode;
-      if (code === 404 || code === 410) dead.push(s.endpoint);
+      const { statusCode: code, body, message } = e as { statusCode?: number; body?: string; message?: string };
+      if (code === 404 || code === 410) return void dead.push(s.endpoint);
+      failed.push(`${code ?? ""} ${message ?? "no answer"}`.trim());
+      // The host only, never the whole address: whoever has it can reach the phone.
+      console.error("push refused:", new URL(s.endpoint).host, code, (body || message || "").slice(0, 300));
     }
   }));
-  return dead;
+  return { dead, failed };
 }
 
 const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64").replace(/(.{76})/g, "$1\r\n");
@@ -79,7 +83,7 @@ export type How = { phone: boolean; mail: boolean };
 export async function tell(sb: Awaited<ReturnType<typeof db>>, people: Member[], msg: Msg, mail: boolean, button = "Open the video", phone = true) {
   if (!people.length || (!phone && !mail)) return;
   const { data } = phone ? await sb.from("push_subs").select("*").in("member_id", people.map((m) => m.id)) : { data: [] };
-  const dead = await push((data ?? []) as Sub[], msg);
+  const { dead } = await push((data ?? []) as Sub[], msg);
   await Promise.all([
     ...dead.map((endpoint) => sb.rpc("drop_push", { p_endpoint: endpoint })),
     ...(mail ? people.map((m) => sendMail(m.email, msg.title, [msg.body], msg.url, button)) : []),

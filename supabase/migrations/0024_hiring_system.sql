@@ -64,6 +64,11 @@ begin
   if x.stage = p_stage then return; end if;
   update hire_people set stage = p_stage, stage_at = now() where id = x.id;
   insert into hire_moves (person_id, from_stage, to_stage, by_id) values (x.id, x.stage, p_stage, p_by);
+  -- The decision is made, so an assignment still open closes with it: no more hand-ins, nothing left to review.
+  if p_stage in ('hired', 'rejected') then
+    update hire_tests set status = case p_stage when 'hired' then 'passed' else 'failed' end, reviewed_by = p_by, reviewed_at = now()
+      where person_id = x.id and status in ('sent', 'handed');
+  end if;
 end $$;
 create function hire_tell(p_org uuid, p_body text) returns void
 language sql security definer set search_path = public as $$

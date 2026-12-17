@@ -1,6 +1,6 @@
 import { Go } from "./go";
 import Link from "next/link";
-import { holderName, holds, onLeave, personField, pipeline, session, today, type Task, admin } from "@/lib/supabase";
+import { holderName, holds, onLeave, personField, pipeline, session, today, type Task, admin, hirer } from "@/lib/supabase";
 import { addTask, doneTask, giveTo, markRead } from "./actions";
 import { Tour } from "./tour";
 import { forToday } from "@/lib/score";
@@ -9,14 +9,16 @@ import { Alert, Shell, Tell, VideoCard, leaveNote, roleName, shortDate } from ".
 export default async function MyWork({ searchParams }: PageProps<"/">) {
   const { error, tour } = await searchParams;
   const { sb, me } = await session();
-  const [p, tk, nt] = await Promise.all([
+  const boss = admin(me);
+  const [p, tk, nt, pl] = await Promise.all([
     pipeline(sb),
     sb.from("tasks").select("*").is("done_at", null).order("urgent", { ascending: false }).order("due", { nullsFirst: false }),
     sb.from("notifications").select("id, body, video_id").is("read_at", null).order("id", { ascending: false }).limit(20),
+    boss ? sb.from("plan_items").select("status").eq("day", today()).neq("status", "dropped") : null,
   ]);
   const mine = p.videos.filter((v) => !p.live(v) && holds(me, v, p.stageOf.get(v.stage_id)!));
   const others = p.videos.filter((v) => !p.live(v) && !mine.includes(v));
-  const boss = admin(me);
+  const drafts = pl?.data?.filter((i) => i.status === "draft").length ?? 0;
   const tasks = (tk.data ?? []) as Task[];
   const myTasks = tasks.filter((t) => t.member_id === me.id);
   const teamTasks = tasks.filter((t) => t.member_id !== me.id);
@@ -71,10 +73,26 @@ export default async function MyWork({ searchParams }: PageProps<"/">) {
         <Link href="/me" className="btn-plain min-h-10 px-4 py-2 text-sm">My role and numbers</Link>
         <Link href="/ideas" className="btn-plain min-h-10 px-4 py-2 text-sm">Idea bank</Link>
         <Link href="/leaderboard" className="btn-plain min-h-10 px-4 py-2 text-sm">Leaderboard</Link>
-        {boss && <Link href="/hiring" className="btn-plain min-h-10 px-4 py-2 text-sm">Hiring</Link>}
+        {boss && <Link href="/plan" className="btn-plain min-h-10 px-4 py-2 text-sm">Today’s plan</Link>}
+        {hirer(me) && <Link href="/hiring" className="btn-plain min-h-10 px-4 py-2 text-sm">Hiring</Link>}
         {boss && <Link href="/score" className="btn-plain min-h-10 px-4 py-2 text-sm">Scorecard</Link>}
         {boss && <Link href="/views" className="btn-plain min-h-10 px-4 py-2 text-sm">Views</Link>}
       </nav>
+
+      {/* Without data (a failed read) the card stays away: "nothing is planned" could be wrong. */}
+      {pl?.data && (drafts ? (
+        <section className="card mt-6 flex flex-wrap items-center justify-between gap-3 border-indigo-400">
+          <div>
+            <h2>Today’s plan</h2>
+            <p className="muted">{drafts} {drafts === 1 ? "task waits" : "tasks wait"} for your approval. Nobody has been told yet.</p>
+          </div>
+          <Link href="/plan" className="btn">Check and approve</Link>
+        </section>
+      ) : pl.data.length ? (
+        <p className="muted mt-4">Today’s plan is sent: {pl.data.length} {pl.data.length === 1 ? "task" : "tasks"}.</p>
+      ) : (
+        <p className="card mt-6 text-sm">No tasks are planned for today. <Link href="/plan" className="font-semibold text-indigo-700 underline">Plan the day</Link></p>
+      ))}
 
       {!!nt.data?.length && (
         <section className="card mt-6 border-amber-300 bg-amber-50">

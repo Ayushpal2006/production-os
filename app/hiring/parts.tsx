@@ -2,12 +2,19 @@ import { saveJob } from "../actions";
 import { Go } from "../go";
 import { shortDate } from "../ui";
 import { today } from "@/lib/supabase";
-import type { Job } from "@/lib/hiring";
+import type { HireStage, Job } from "@/lib/hiring";
 
 export const caps = "text-[11px] font-bold tracking-wider text-slate-500 uppercase";
 export const kinds: Record<string, string> = { full_time: "Full time", part_time: "Part time", freelance: "Freelance", intern: "Intern" };
 const priorities: Record<string, string> = { high: "High priority", medium: "Medium priority", low: "Low priority" };
 const statuses: Record<string, string> = { open: "Open", paused: "Paused", closed: "Closed" };
+
+/** One soft colour per stage, the same on the role cards and on the board. */
+export const tint: Record<HireStage, string> = {
+  applied: "bg-slate-100", screen: "bg-sky-100", assignment: "bg-amber-100", interview: "bg-violet-100", offer: "bg-pink-100", hired: "bg-indigo-100", rejected: "bg-slate-200",
+};
+
+export const Stars = ({ n }: { n: number | null }) => (n ? <span role="img" aria-label={`Rated ${n} of 5`} className="text-amber-500">{"★".repeat(n)}<span className="text-slate-300">{"★".repeat(5 - n)}</span></span> : null);
 
 export function JobChips({ j }: { j: Job }) {
   const late = j.status === "open" && !!j.target && j.target < today();
