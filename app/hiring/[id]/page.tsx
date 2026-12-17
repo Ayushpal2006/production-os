@@ -297,26 +297,10 @@ export default async function Role({ params, searchParams }: PageProps<"/hiring/
     <>
       <Roles jobs={jobs} on={id} />
       <Alert error={typeof q.error === "string" ? q.error : undefined} />
-      <section className="card mt-3 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
-        <div className="min-w-0">
-          <h1 className="text-3xl [overflow-wrap:anywhere] sm:text-4xl">{j.title}</h1>
-          <p className="muted mt-1">{kinds[j.kind]} · {people.length} {people.length === 1 ? "person" : "people"}</p>
-          <JobChips j={j} />
-          {j.note && <p className="mt-3 max-w-prose text-sm [overflow-wrap:anywhere] whitespace-pre-line">{j.note}</p>}
-        </div>
-        <div className={`min-w-0 rounded-2xl p-4 ${j.public ? "bg-indigo-50" : "bg-slate-50"}`}>
-          <form action={setJobPublic} className="flex items-center justify-between gap-3">
-            {ids()}
-            <p className="text-sm"><b id="public-name" className="block">Public apply page</b><span id="public-does" className="text-slate-600">{!j.public ? "Off. Only you can add people." : j.status === "open" ? "On. Anyone with the link can apply." : "On, but nobody can apply until the status is Open."}</span></p>
-            <Go name="on" value={j.public ? "0" : "1"} role="switch" aria-checked={j.public} aria-labelledby="public-name" aria-describedby="public-does" className="grid h-10 w-16 shrink-0 cursor-pointer place-items-center">
-              <span className={`flex h-8 w-14 rounded-full p-1 ${j.public ? "justify-end bg-indigo-500" : "bg-slate-500"}`}><span className="h-6 w-6 rounded-full bg-white shadow" /></span>
-            </Go>
-          </form>
-          {j.public && <div className="mt-3"><CopyLink url={`${origin}/apply/${id}`} what="apply page" /></div>}
-        </div>
-      </section>
+      <h1 className="mt-5 text-3xl [overflow-wrap:anywhere] sm:text-4xl">{j.title}</h1>
+      <p className="muted mt-1">{kinds[j.kind]} · {people.length} {people.length === 1 ? "person" : "people"}</p>
 
-      <div className="mt-3 grid items-start gap-3 lg:grid-cols-3">
+      <div className="mt-3 grid items-start gap-2 sm:gap-3 lg:grid-cols-3">
         <details className="card min-w-0 py-3">
           <summary className={fold}>Add a candidate</summary>
           <form action={addPerson} className="mt-3 grid gap-3 pb-2 sm:grid-cols-2">{ids()}<StartAt at="new" tests={tests} /><PersonFields /><Go className="btn sm:col-span-2">Add candidate</Go></form>
@@ -371,6 +355,24 @@ export default async function Role({ params, searchParams }: PageProps<"/hiring/
           ) : <p>The bank has no assignment yet. <Link href="/hiring/bank" className="font-bold underline">Add one in the bank</Link></p>}
           <p className="mt-2 text-xs text-slate-600">People without an email need their link by WhatsApp. After you give it, their card has a button for that.</p>
         </form>
+      </section>
+
+      <section className="card mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+        <div className="min-w-0">
+          <h2>About this role</h2>
+          <JobChips j={j} />
+          {j.note && <p className="mt-3 max-w-prose text-sm [overflow-wrap:anywhere] whitespace-pre-line">{j.note}</p>}
+        </div>
+        <div className={`min-w-0 rounded-2xl p-4 ${j.public ? "bg-indigo-50" : "bg-slate-50"}`}>
+          <form action={setJobPublic} className="flex items-center justify-between gap-3">
+            {ids()}
+            <p className="text-sm"><b id="public-name" className="block">Public apply page</b><span id="public-does" className="text-slate-600">{!j.public ? "Off. Only you can add people." : j.status === "open" ? "On. Anyone with the link can apply." : "On, but nobody can apply until the status is Open."}</span></p>
+            <Go name="on" value={j.public ? "0" : "1"} role="switch" aria-checked={j.public} aria-labelledby="public-name" aria-describedby="public-does" className="grid h-10 w-16 shrink-0 cursor-pointer place-items-center">
+              <span className={`flex h-8 w-14 rounded-full p-1 ${j.public ? "justify-end bg-indigo-500" : "bg-slate-500"}`}><span className="h-6 w-6 rounded-full bg-white shadow" /></span>
+            </Go>
+          </form>
+          {j.public && <div className="mt-3"><CopyLink url={`${origin}/apply/${id}`} what="apply page" /></div>}
+        </div>
       </section>
     </>
   );

@@ -49,7 +49,7 @@ export function Shell({ me, wide, children }: { me: Member; wide?: boolean; chil
   return (
     <>
       <header className="glass sticky top-0 z-10 border-b border-slate-200">
-        <div className={`mx-auto flex items-center gap-4 px-4 py-3 ${wide ? "lg:px-8" : "max-w-6xl"}`}>
+        <div className={`mx-auto flex items-center gap-2 px-4 py-3 sm:gap-4 ${wide ? "lg:px-8" : "max-w-6xl"}`}>
           <Link href="/" className="flex shrink-0 items-center gap-2.5 font-display text-lg font-semibold"><img src="/icon.png" alt="" width={36} height={36} className="logo rounded-xl" /><span className="hidden md:inline">TSB Studio</span></Link>
           <nav aria-label="Main"><Nav /></nav>
           {/* Matches create_video() in the database: only the project manager, co-founders and writers start a video. */}
@@ -58,7 +58,7 @@ export function Shell({ me, wide, children }: { me: Member; wide?: boolean; chil
           <Link href="/settings" data-tour="settings" aria-label="Settings" className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-xl text-slate-600 hover:bg-slate-100">⚙</Link>
           <form action={signOut}>
             <button className="text-right text-xs whitespace-nowrap text-slate-500 hover:text-slate-900">
-              <span className="block font-semibold text-slate-800">{me.name}</span>Sign out
+              <span className="block max-w-20 truncate font-semibold text-slate-800 sm:max-w-none">{me.name}</span>Sign out
             </button>
           </form>
         </div>
