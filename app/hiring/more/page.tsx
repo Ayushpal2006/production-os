@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { all, type Bank, type Job } from "@/lib/hiring";
+import { all, jdOf, type Bank, type Job } from "@/lib/hiring";
 import { hirer, session } from "@/lib/supabase";
 import { Art } from "../../guide/art";
 import { Alert } from "../../ui";
-import { JobForm, Pop, statuses } from "../parts";
+import { Jd, JobForm, Pop, statuses } from "../parts";
 
 const row = "flex min-h-12 items-center justify-between gap-3 rounded-xl px-3 font-bold hover:bg-slate-50";
 
@@ -15,7 +15,7 @@ export default async function More({ searchParams }: PageProps<"/hiring/more">) 
   if (!hirer(me)) redirect("/");
   const [jobs, bank] = await Promise.all([
     all<Pick<Job, "id" | "title" | "status">>((a, b) => sb.from("hire_jobs").select("id, title, status").order("created_at", { ascending: false }).order("id").range(a, b)),
-    all<Pick<Bank, "id" | "kind" | "title" | "url">>((a, b) => sb.from("hire_bank").select("id, kind, title, url").order("title").order("id").range(a, b)),
+    all<Pick<Bank, "id" | "kind" | "role" | "title" | "url">>((a, b) => sb.from("hire_bank").select("id, kind, role, title, url").order("title").order("id").range(a, b)),
   ]);
   // The shared links first, then the file of each assignment.
   const links = [...bank.filter((b) => b.kind === "link"), ...bank.filter((b) => b.kind === "assignment" && b.url)];
@@ -35,7 +35,7 @@ export default async function More({ searchParams }: PageProps<"/hiring/more">) 
         <section className="card min-w-0">
           <div className="flex items-center justify-between gap-3"><h2>Roles</h2><button type="button" popoverTarget="new-role" className="btn min-h-10 px-4 py-2 text-sm">+ Add a role</button></div>
           <ul className="mt-3">
-            {jobs.map((j) => <li key={j.id}><Link href={`/hiring/${j.id}`} className={row}><span className="min-w-0 [overflow-wrap:anywhere]">{j.title}</span><span className="muted shrink-0 font-medium">{statuses[j.status]} →</span></Link></li>)}
+            {jobs.map((j) => <li key={j.id} className="flex items-center gap-1"><Link href={`/hiring/${j.id}`} className={`${row} min-w-0 flex-1`}><span className="min-w-0 [overflow-wrap:anywhere]">{j.title}</span><span className="muted shrink-0 font-medium">{statuses[j.status]} →</span></Link><Jd url={jdOf(bank, j.title)} role={j.title} /></li>)}
           </ul>
           {!jobs.length && <p className="muted">No role yet. Add the first one.</p>}
         </section>

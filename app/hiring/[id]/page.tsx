@@ -1,20 +1,20 @@
 import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import type { Job } from "@/lib/hiring";
+import { jdOf, type Job } from "@/lib/hiring";
 import { hirer, session } from "@/lib/supabase";
 import { deleteJob, setJobPublic } from "../../actions";
 import { Go } from "../../go";
 import { Alert } from "../../ui";
 import { CopyLink } from "../board-copy";
-import { JobForm } from "../parts";
+import { Jd, JobForm } from "../parts";
 
 /** Managers and HR: the settings of one role. Its candidates are on the board. */
 export default async function Role({ params, searchParams }: PageProps<"/hiring/[id]">) {
   const [{ id }, { error }, h] = await Promise.all([params, searchParams, headers()]);
   const { sb, me } = await session();
   if (!hirer(me)) redirect("/");
-  const { data } = await sb.from("hire_jobs").select("*").eq("id", id).maybeSingle();
+  const [{ data }, bank] = await Promise.all([sb.from("hire_jobs").select("*").eq("id", id).maybeSingle(), sb.from("hire_bank").select("kind, role, title, url").eq("kind", "link").order("title")]);
   if (!data) notFound();
   const j = data as Job;
   return (
@@ -22,7 +22,7 @@ export default async function Role({ params, searchParams }: PageProps<"/hiring/
       <Link href="/hiring/more" className="inline-block py-2 text-sm font-bold underline">← More</Link>
       <h1 className="text-3xl [overflow-wrap:anywhere] sm:text-4xl">{j.title}</h1>
       <Alert error={typeof error === "string" ? error : undefined} />
-      <p className="mt-3"><Link href={`/hiring?role=${id}`} className="btn min-h-10 px-4 py-2 text-sm">See the candidates</Link></p>
+      <p className="mt-3"><Link href={`/hiring?role=${id}`} className="btn min-h-10 px-4 py-2 text-sm">See the candidates</Link> <Jd url={jdOf(bank.data ?? [], j.title)} role={j.title} /></p>
       <div className={`card mt-4 ${j.public ? "bg-indigo-50" : ""}`}>
         <form action={setJobPublic} className="flex items-center justify-between gap-3">
           <input type="hidden" name="job" value={id} />

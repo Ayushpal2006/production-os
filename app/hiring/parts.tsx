@@ -50,6 +50,9 @@ export function JobForm({ j }: { j?: Job }) {
   );
 }
 
+/** Opens the job description, when there is one. */
+export const Jd = ({ url, role }: { url?: string; role: string }) => (url ? <a href={url} target="_blank" rel="noreferrer" aria-label={`JD of ${role}`} className="inline-flex min-h-10 items-center px-1 font-bold whitespace-nowrap text-indigo-700 underline">JD ↗</a> : null);
+
 /** A window that opens over the page. Open it with a button that has popoverTarget={id}. */
 export function Pop({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (

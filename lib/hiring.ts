@@ -87,6 +87,10 @@ const jobWords = (s: string) => (s.toLowerCase().match(/[\p{L}\d]+/gu) ?? []).ma
 /** Is something in the bank meant for this role? One shared word is enough ("Video editor" fits "Senior editor"), and no role means every role. */
 export const fits = (role: string | null, title: string) => !role || jobWords(role).some((w) => jobWords(title).includes(w));
 
+/** The job description of a role: the link in the bank that is named JD or Job description and made for this role. */
+export const jdOf = (bank: Pick<Bank, "kind" | "title" | "role" | "url">[], title: string) =>
+  bank.find((b) => b.kind === "link" && b.role && /\bjd\b|job description/i.test(b.title) && fits(b.role, title))?.url ?? undefined;
+
 /** Opens WhatsApp with a ready message. A number of 10 digits is Indian. Null when the number cannot be right. */
 export function whatsapp(phone: string | null, text: string) {
   const d = (phone ?? "").replace(/\D/g, "").replace(/^0+/, "");

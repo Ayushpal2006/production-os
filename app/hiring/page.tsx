@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { all, COLUMNS, fits, fromOptions, nextStage, pick, since, sourceOf, SOURCES, stageName, whatsapp, type Bank, type Interview, type Job, type Person, type Work } from "@/lib/hiring";
+import { all, COLUMNS, fits, fromOptions, jdOf, nextStage, pick, since, sourceOf, SOURCES, stageName, whatsapp, type Bank, type Interview, type Job, type Person, type Work } from "@/lib/hiring";
 import { admin, hirer, session, today, when, type Role as MemberRole } from "@/lib/supabase";
 import { addInterview, addPerson, deleteInterview, deletePerson, keepPerson, movePerson, onboardPerson, pastePeople, recordWork, sendTest, updatePerson } from "../actions";
 import { Go } from "../go";
@@ -9,7 +9,7 @@ import { Alert, Face, Linked, roleName, shortDate } from "../ui";
 import { CopyLink } from "./board-copy";
 import { Board } from "./drag";
 import { Filters } from "./filters";
-import { caps, Pop, Stars } from "./parts";
+import { caps, Jd, Pop, Stars } from "./parts";
 
 const MAX = 25; // cards a stage shows on one page: every card carries its own details, so hundreds at once are slow on a phone
 
@@ -201,7 +201,7 @@ export default async function Candidates({ searchParams }: PageProps<"/hiring">)
             <Face name={p.name} className="h-12 w-12 text-base" />
             <div className="min-w-0 flex-1">
               <h2 className="text-2xl [overflow-wrap:anywhere]">{p.name}</h2>
-              <p className="muted">{title(p)} <Stars n={p.rating} /></p>
+              <p className="muted">{title(p)} <Jd url={jdOf(bank, title(p))} role={title(p)} /> <Stars n={p.rating} /></p>
             </div>
             <button type="button" popoverTarget={`p-${p.id}`} popoverTargetAction="hide" aria-label="Close" className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full bg-slate-100 text-lg hover:bg-slate-200">×</button>
           </div>
