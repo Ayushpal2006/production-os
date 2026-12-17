@@ -4,6 +4,7 @@ import { guides } from "@/lib/guide";
 import { submitTest } from "../../actions";
 import { Go } from "../../go";
 import { Alert, Shell } from "../../ui";
+import { Art } from "../art";
 import { Icon } from "../line-icon";
 import { lastWork, load, progress } from "../load";
 
@@ -21,7 +22,8 @@ export default async function FirstWork({ searchParams }: PageProps<"/guide/firs
       <Alert error={typeof q.error === "string" ? q.error : error} />
       <div className="mx-auto max-w-2xl">
         <Link href={`/guide?role=${pick}`} className="inline-block py-2 text-sm font-semibold text-indigo-700 underline">All modules</Link>
-        <p className="hand mt-2 text-2xl text-slate-600">now for real</p>
+        <Art name="first-work" className="mt-2 aspect-2/1 rounded-3xl" />
+        <p className="hand mt-5 text-2xl text-slate-600">now for real</p>
         <h1 className="mt-1">Your first work</h1>
         <p className="mt-3 text-base text-slate-700">{w.task}</p>
         {!own && <p className="muted mt-2">You are reading the {title.toLowerCase()} guide: nothing is saved or sent from here.</p>}
