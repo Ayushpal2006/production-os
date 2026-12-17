@@ -2,7 +2,7 @@
 
 Internal tool that runs a YouTube production team: every video moves through fixed stages, each stage has an owner and a checklist, and a checker can send work back to the stage where the mistake was made. Built first for The Skilled Brains; the database already separates organisations and channels.
 
-Status: version 1.0, ready for the team (2026-12-01). Live at https://production-os-blush.vercel.app. Database rules are tested (`supabase/test.sql`, migrations 0001 to 0018). On 2026-12-01 one long video was taken through every step on the live site. Not yet checked: install and notifications on a real phone, the automatic morning run, the Monday summary.
+Status: version 1.0, ready for the team (2026-12-01). Live at https://production-os-blush.vercel.app. Database rules are tested (`supabase/test.sql`, migrations 0001 to 0021). On 2026-12-01 one long video was taken through every step on the live site. Not yet checked: install and notifications on a real phone, the automatic morning run, the Monday summary.
 
 ## What it does
 
@@ -24,7 +24,9 @@ Added after version 0.1:
 | Alerts | Google Calendar invite per step, phone notification when a video reaches you, one morning message with all of today's work and a count of what can wait (`/api/cron`, 9:00 IST), one end-of-day line to the project manager (`/api/cron/evening`, 7:00 pm), Monday summary to the project manager |
 | Idea bank (`/ideas`) | Anyone drops an idea; a date turns it into a video |
 | Scorecard (`/score`), My role (`/me`) | Steps finished, on time, days per step, sent back; worked out from hand-overs |
-| Learn your role (`/guide`) | The SOPs as a five-level game per role; the Team page shows who finished |
+| Learn your role (`/guide`) | The SOPs as modules per role that open one after another, then a first real piece of work with a checklist. The Team page shows who finished; `/guide/review` (managers) shows progress, wrong answers and work to review |
+| Leaderboard (`/leaderboard`) | Everyone. Posts ranked by views (7 days, 30 days, all), carousels by likes, people on camera; `?tv=1` is the office screen |
+| Hiring (`/hiring`, also `/hire`) | Project manager and co-founders only. Roles, candidates from Applied to Hired, interviews, paste from a Google Sheet |
 | Welcome tour | Points at the real controls one at a time and blurs the rest |
 | Repurpose | A Short can link the long video it is cut from |
 | Settings (`/settings`) | Calendar and phone notification switches, install as an app |
@@ -51,7 +53,7 @@ All writes go through database functions in `supabase/migrations/0001_init.sql`.
 ## Set up
 
 1. Create a project at supabase.com (free plan).
-2. In the Supabase SQL editor, run `supabase/migrations/0001_init.sql`, then `0002_manage.sql`, `0003_simple_flow.sql`, `0004_senior_editor.sql`, `0005_live_link.sql`, `0006_join_requests.sql`, `0007_step_due.sql`, `0008_calendar.sql`, `0009_scale.sql`, `0010_guide_source.sql` , `0011_video_code.sql`, `0012_one_date.sql`, `0013_leave_urgent_tasks.sql`, `0014_cofounder_admin.sql`, `0015_cron_tasks.sql`, `0016_shorts_same_steps.sql`, `0017_track_live.sql` and `0018_views.sql`, in that order.
+2. In the Supabase SQL editor, run `supabase/migrations/0001_init.sql`, then `0002_manage.sql`, `0003_simple_flow.sql`, `0004_senior_editor.sql`, `0005_live_link.sql`, `0006_join_requests.sql`, `0007_step_due.sql`, `0008_calendar.sql`, `0009_scale.sql`, `0010_guide_source.sql` , `0011_video_code.sql`, `0012_one_date.sql`, `0013_leave_urgent_tasks.sql`, `0014_cofounder_admin.sql`, `0015_cron_tasks.sql`, `0016_shorts_same_steps.sql`, `0017_track_live.sql`, `0018_views.sql`, `0019_posts.sql`, `0020_onboarding.sql` and `0021_hiring.sql`, in that order.
 3. Authentication → Providers: enable Google (needs a Google Cloud OAuth client; add the Supabase callback URL it shows you). Email sign-in links work without this.
 4. Authentication → URL configuration: add your site URL and `<site>/auth/callback`.
 5. Copy `.env.example` to `.env.local` and fill in the project URL and anon key.
