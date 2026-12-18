@@ -691,4 +691,20 @@ begin
   perform pg_temp.fails($q$select save_bank(null, '{"kind":"link","title":"Form","url":"https://x.in/form"}')$q$, 'can use hiring');
 end $$;
 reset role;
+\i supabase/migrations/0028_read_at.sql
+set role authenticated;
+do $$
+begin
+  perform pg_temp.fails($q$select claim_read('wrong')$q$, 'Not allowed');
+  assert claim_read('k1'), 'never read: the first page that asks starts a reading';
+  assert not claim_read('k1'), 'a second page at the same moment does not';
+  perform save_views('k1', current_date, null, '[]'); -- nothing answered
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000002', false);
+  assert (posts_data()->>'read_at')::timestamptz < now() - interval '1 hour', 'an empty reading is not a reading';
+  perform save_views('k1', current_date, null, '[{"source":"YT","post_id":"a","title":"One","url":"https://youtu.be/a","day":"2026-12-01","kind":"Short","views":90}]');
+  assert (posts_data()->>'read_at')::timestamptz > now() - interval '1 minute', 'a reading notes its time';
+  assert not claim_read('k1'), 'fresh numbers are not read again';
+  perform pg_temp.fails('select * from post_read', 'permission denied');
+end $$;
+reset role;
 select 'ALL GATE TESTS PASSED' as result;
