@@ -692,6 +692,7 @@ begin
 end $$;
 reset role;
 \i supabase/migrations/0028_read_at.sql
+\i supabase/migrations/0029_read_at_fix.sql
 set role authenticated;
 do $$
 begin
