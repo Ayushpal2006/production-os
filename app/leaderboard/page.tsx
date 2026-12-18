@@ -3,13 +3,14 @@ import { JOBS, onCamera, peopleOf, short } from "@/lib/pieces";
 import { PAGES, isMain, pageOf } from "@/lib/pages";
 import { livePosts } from "@/lib/posts";
 import { byPage, pieces, type Piece } from "@/lib/rank";
-import { daysAgo, pipeline, session, when } from "@/lib/supabase";
+import { daysAgo, pipeline, session, today, when } from "@/lib/supabase";
 import type { Upload } from "@/lib/youtube";
 import { Picture } from "../picture";
 import "./board.css";
 import { Live } from "./live";
 
-const PERIODS = [["7", "7 days", 7], ["", "30 days", 30], ["all", "All time", 0]] as const;
+// -1 is this calendar month, the window the Calendar adds up, so the two totals can be put side by side.
+const PERIODS = [["7", "7 days", 7], ["", "30 days", 30], ["m", "This month", -1], ["all", "All time", 0]] as const;
 /** One shelf per format, ranked in itself: a long video and a Reel are not the same race. */
 const SHELVES = [
   { key: "long", name: "Long videos", by: "views", shape: "aspect-video", fits: (u: Upload) => u.on === "YT" && u.kind !== "Short" },
@@ -18,7 +19,7 @@ const SHELVES = [
 ] as const;
 
 /** The first day of a period of n days that ends today, in India. No days means no limit. */
-const since = (n: number) => (n ? new Date(daysAgo(n - 1)).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : "");
+const since = (n: number) => (n < 0 ? `${today().slice(0, 7)}-01` : n ? new Date(daysAgo(n - 1)).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : "");
 
 /** Open to every member: which posts got the most views, on all our pages. Channel totals stay on /views, for managers. People are ranked only for being on camera, never for writing or editing. */
 export default async function Leaderboard({ searchParams }: PageProps<"/leaderboard">) {
@@ -66,7 +67,7 @@ export default async function Leaderboard({ searchParams }: PageProps<"/leaderbo
         <nav aria-label="What to rank" className="flex max-w-full gap-6 overflow-x-auto">{[{ key: "", name: "Everything" }, ...SHELVES].map((s) => <Link key={s.key} href={href({ on: s.key })} aria-current={on === s.key ? "page" : undefined} className={tab(on === s.key)}>{s.name}</Link>)}</nav>
         <nav aria-label="Posted in the last" className="flex gap-6">{PERIODS.map(([k, n]) => <Link key={k} href={href({ p: k })} aria-current={period === k ? "page" : undefined} className={tab(period === k)}>{n}</Link>)}</nav>
       </header>
-      <p className="mt-3 text-sm text-slate-500">Views so far of what was posted {days ? `in the last ${periodName}` : "at any time"}, on {page ? page.name : "all our pages"}.{readAt && ` Numbers read ${when(readAt)}.`}</p>
+      <p className="mt-3 text-sm text-slate-500">Views so far of what was posted {days < 0 ? "this month" : days ? `in the last ${periodName}` : "at any time"}, on {page ? page.name : "all our pages"}.{readAt && ` Numbers read ${when(readAt)}.`}</p>
 
       <nav aria-label="Our pages" className="mt-5 grid grid-cols-4 gap-x-2 gap-y-3 lg:grid-cols-8">
         {byPage(posts, from).map((x) => {
@@ -108,7 +109,7 @@ export default async function Leaderboard({ searchParams }: PageProps<"/leaderbo
                     );
                   })}
                 </ol>
-              ) : <p className="muted mt-2">{s.posts ? `${s.posts} posted, but no ${s.by} count has been read yet.` : `Nothing posted ${days ? `in the last ${periodName}` : "yet"}.`}</p>}
+              ) : <p className="muted mt-2">{s.posts ? `${s.posts} posted, but no ${s.by} count has been read yet.` : `Nothing posted ${days < 0 ? "this month" : days ? `in the last ${periodName}` : "yet"}.`}</p>}
             </section>
           );
         })}

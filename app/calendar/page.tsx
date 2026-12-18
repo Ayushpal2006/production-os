@@ -4,7 +4,7 @@ import { admin, pipeline, session, today, when, type Video } from "@/lib/supabas
 import { apifyCredit } from "@/lib/instagram";
 import { monthGrid, shiftMonth } from "@/lib/month";
 import { JOBS, jobName, peopleOf, short, type Job } from "@/lib/pieces";
-import { isMain } from "@/lib/pages";
+import { MAIN, isMain } from "@/lib/pages";
 import { livePosts } from "@/lib/posts";
 import { group, type Group } from "@/lib/rank";
 import type { Upload } from "@/lib/youtube";
@@ -12,6 +12,7 @@ import { planOnDay, setCredits, trackLive } from "../actions";
 import { Go } from "../go";
 import { Live } from "../leaderboard/live";
 import { Picture } from "../picture";
+import { PlanDay } from "./plan";
 import { Alert, Shell, Tell } from "../ui";
 
 const SHOWS = [["", "All"], ["yt", "YouTube"], ["ig", "Instagram"], ["carousel", "Carousels"], ["planned", "Planned"], ["live", "Live"]] as const;
@@ -224,7 +225,10 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
         ))}
       </nav>
       <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {sums.map(([k, n]) => <div key={k} className="rounded-2xl border border-slate-200 bg-white px-4 py-3"><dt className="text-xs font-semibold text-slate-500">{k}</dt><dd className="num mt-1.5 text-2xl">{n}</dd></div>)}
+        {sums.map(([k, n]) => <div key={k} className="rounded-2xl border border-slate-200 bg-white px-4 py-3"><dt className="text-xs font-semibold text-slate-500">{k}</dt><dd className="num mt-1.5 text-2xl">{n}</dd>
+          {/* The same sum, post by post: the Leaderboard's "This month" for our page. */}
+          {k.startsWith("Views") && month === start.slice(0, 7) && <dd><Link href={`/leaderboard?p=m&pg=${MAIN}`} className="text-xs font-semibold text-slate-500 underline hover:text-slate-900">See them ranked</Link></dd>}
+        </div>)}
       </dl>
       <ul aria-label="Colours" className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-slate-600">
         {[["Live video", LIVE], ["Live carousel", CAROUSEL], ["Planned long video", PLAN_LONG], ["Planned Short", PLAN_SHORT]].map(([k, tone]) => <li key={k} className="flex items-center gap-1.5"><span aria-hidden className={`h-3.5 w-5 rounded ${tone}`} />{k}</li>)}
@@ -247,23 +251,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
                   <span className="sm:hidden">{part(d, { weekday: "short" })} </span>
                   <span className={`text-sm ${d === start ? "rounded-full bg-indigo-600 px-2 py-0.5 text-white" : out ? "" : "text-slate-900"}`}>{out || d.endsWith("-01") ? part(d, { day: "numeric", month: "short" }) : Number(d.slice(8))}</span>
                 </p>
-                {canPlan && d >= start && (
-                  <>
-                    <button type="button" popoverTarget={`new-${d}`} aria-label={`Plan a video on ${longDay(d)}`} className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-full text-base leading-none text-slate-400 hover:bg-slate-100 hover:text-slate-900">+</button>
-                    <div id={`new-${d}`} popover="auto" className={pop}>
-                      <h2>Plan a video</h2>
-                      <p className="muted mt-1">{longDay(d)}. People and links can be added later on the video page.</p>
-                      <form action={planOnDay} className="mt-4 grid gap-3">
-                        <input type="hidden" name="planned" value={d} />
-                        {channelField(`nc-${d}`)}
-                        <div><label htmlFor={`nt-${d}`}>Working title</label><input id={`nt-${d}`} name="title" required /></div>
-                        <div><label htmlFor={`nk-${d}`}>Type</label><select id={`nk-${d}`} name="kind"><option value="long">Long video</option><option value="short">Short</option></select></div>
-                        {admin(me) && <Tell who="the team" phone={false} />}
-                        <div className="mt-2 flex flex-wrap gap-2"><Go className="btn">Add to plan</Go>{close(`new-${d}`)}</div>
-                      </form>
-                    </div>
-                  </>
-                )}
+                {canPlan && d >= start && <PlanDay day={d} label={longDay(d)} />}
               </div>
               <div className="min-w-0 flex-1">
                 {!!cards.length && <ul className="space-y-1">{cards.slice(0, MAX)}</ul>}
@@ -279,6 +267,21 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
           );
         })}
       </ol>
+      {/* One window for the whole month: the + of a day opens it with that day filled in (plan.tsx). */}
+      {canPlan && (
+        <div id="new-day" popover="auto" className={pop}>
+          <h2>Plan a video</h2>
+          <p className="muted mt-1"><span id="new-day-name" />. People and links can be added later on the video page.</p>
+          <form action={planOnDay} className="mt-4 grid gap-3">
+            <input type="hidden" name="planned" />
+            {channelField("nc")}
+            <div><label htmlFor="nt">Working title</label><input id="nt" name="title" required /></div>
+            <div><label htmlFor="nk">Type</label><select id="nk" name="kind"><option value="long">Long video</option><option value="short">Short</option></select></div>
+            {admin(me) && <Tell who="the team" phone={false} />}
+            <div className="mt-2 flex flex-wrap gap-2"><Go className="btn">Add to plan</Go>{close("new-day")}</div>
+          </form>
+        </div>
+      )}
     </Shell>
   );
 }

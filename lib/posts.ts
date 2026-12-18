@@ -1,5 +1,4 @@
 import { after } from "next/server";
-import { readIfOld } from "./collect";
 import type { Credit } from "./pieces";
 import type { db } from "./supabase";
 import { ytPic, type Upload } from "./youtube";
@@ -22,6 +21,6 @@ export async function livePosts(sb: Awaited<ReturnType<typeof db>>): Promise<{ p
     ...(r.source === "YT" ? { pic: ytPic({ id: r.post_id, kind: r.kind }) } : r.thumb ? { pic: igPic(r.thumb) } : {}) }));
   const at = d?.read_at ? Date.parse(d.read_at) : 0;
   console.log("posts:", posts.length, "in", Date.now() - start, "ms");
-  if (d && Date.now() - at > 3600_000) after(readIfOld);
+  if (d && Date.now() - at > 3600_000) after(async () => (await import("./collect")).readIfOld()); // loaded only now: the job needs the picture library, a page does not
   return { posts, credits: d?.credits ?? [], readAt: at > 0 ? d!.read_at : undefined };
 }
