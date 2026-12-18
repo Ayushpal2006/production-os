@@ -1,5 +1,4 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { revalidateTag } from "next/cache";
 import { plays } from "./instagram";
 import { today } from "./supabase";
 import { shrink } from "./thumb";
@@ -35,9 +34,20 @@ export async function saveViews(sb: SupabaseClient, key: string) {
   } catch (e) { console.error("views failed:", e); return { error: "Views could not be read. Please try again.", youtube: false, uploads: 0 }; }
 }
 
-/** Something new is out: forget the last reading of YouTube and Instagram and take a new one, so it shows at once. Called by the two hooks. */
+const job = () => createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false } });
+
+/** Something new is out: take a new reading, so it shows at once. Called by the two hooks. */
 export async function readNow(key: string) {
-  revalidateTag("posts", { expire: 0 });
-  const got = await saveViews(createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { auth: { persistSession: false } }), key);
-  console.log("read now:", JSON.stringify(got));
+  console.log("read now:", JSON.stringify(await saveViews(job(), key)));
+}
+
+/** A page found the numbers an hour old. The database lets one caller through, so many pages opened together start one reading. Runs after the page is sent. */
+export async function readIfOld() {
+  const key = process.env.CRON_SECRET;
+  if (!key) return;
+  try {
+    const sb = job(), { data, error } = await sb.rpc("claim_read", { p_key: key });
+    if (error) console.error("claim_read:", error.message);
+    else if (data) console.log("read, an hour old:", JSON.stringify(await saveViews(sb, key)));
+  } catch (e) { console.error("read failed:", e); }
 }

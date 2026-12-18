@@ -3,7 +3,7 @@ import { JOBS, onCamera, peopleOf, short } from "@/lib/pieces";
 import { PAGES, isMain, pageOf } from "@/lib/pages";
 import { livePosts } from "@/lib/posts";
 import { byPage, pieces, type Piece } from "@/lib/rank";
-import { daysAgo, pipeline, session } from "@/lib/supabase";
+import { daysAgo, pipeline, session, when } from "@/lib/supabase";
 import type { Upload } from "@/lib/youtube";
 import { Picture } from "../picture";
 import "./board.css";
@@ -24,7 +24,7 @@ const since = (n: number) => (n ? new Date(daysAgo(n - 1)).toLocaleDateString("e
 export default async function Leaderboard({ searchParams }: PageProps<"/leaderboard">) {
   const q = await searchParams;
   const { sb, me } = await session();
-  const [{ posts, credits, igDown }, { videos, members }] = await Promise.all([livePosts(sb), pipeline(sb)]);
+  const [{ posts, credits, readAt }, { videos, members }] = await Promise.all([livePosts(sb), pipeline(sb)]);
 
   const tv = q.tv === "1";
   const on = SHELVES.find((s) => s.key === q.on)?.key ?? "";
@@ -36,12 +36,14 @@ export default async function Leaderboard({ searchParams }: PageProps<"/leaderbo
   };
 
   const from = since(days);
-  const inPeriod = posts.filter((u) => u.day >= from && (!page || pageOf(u)?.ig === page.ig));
+  const onPage = posts.filter((u) => !page || pageOf(u)?.ig === page.ig);
+  const inPeriod = onPage.filter((u) => u.day >= from);
+  // Pieces are made from every post, then cut to the period: a Short and its Reel posted either side of the first day stay one piece, as on the Calendar.
+  const ranked = { views: pieces(onPage, "views", videos), likes: pieces(onPage, "likes", videos) };
   const shelves = SHELVES.filter((s) => (on ? s.key === on : !tv || s.key !== "carousels")).map((s) => {
-    const all = inPeriod.filter(s.fits);
     // Full rows: long videos have one big card and small ones beside it, a TV has one row for each shelf.
     const top = s.key === "long" ? (tv ? (on ? 10 : 5) : on ? 13 : 5) : tv ? 8 : on ? 18 : 6;
-    return { ...s, posts: all.length, list: pieces(all, s.by).slice(0, top) };
+    return { ...s, posts: inPeriod.filter(s.fits).length, list: ranked[s.by].filter((p) => p.day >= from && s.fits(p.parts[0])).slice(0, top) };
   });
   const faces = onCamera(inPeriod, videos, credits).flatMap((x) => { const m = members.find((y) => y.id === x.id); return m ? [{ ...x, name: m.name, you: m.id === me.id }] : []; }).slice(0, 5);
 
@@ -64,7 +66,7 @@ export default async function Leaderboard({ searchParams }: PageProps<"/leaderbo
         <nav aria-label="What to rank" className="flex max-w-full gap-6 overflow-x-auto">{[{ key: "", name: "Everything" }, ...SHELVES].map((s) => <Link key={s.key} href={href({ on: s.key })} aria-current={on === s.key ? "page" : undefined} className={tab(on === s.key)}>{s.name}</Link>)}</nav>
         <nav aria-label="Posted in the last" className="flex gap-6">{PERIODS.map(([k, n]) => <Link key={k} href={href({ p: k })} aria-current={period === k ? "page" : undefined} className={tab(period === k)}>{n}</Link>)}</nav>
       </header>
-      {igDown && <p className="mt-4 text-sm font-bold text-amber-900">Instagram cannot be read right now, so its numbers are the last ones we saved.</p>}
+      <p className="mt-3 text-sm text-slate-500">Views so far of what was posted {days ? `in the last ${periodName}` : "at any time"}, on {page ? page.name : "all our pages"}.{readAt && ` Numbers read ${when(readAt)}.`}</p>
 
       <nav aria-label="Our pages" className="mt-5 grid grid-cols-4 gap-x-2 gap-y-3 lg:grid-cols-8">
         {byPage(posts, from).map((x) => {

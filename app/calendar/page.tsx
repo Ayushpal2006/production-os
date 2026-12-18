@@ -1,13 +1,16 @@
 import Link from "next/link";
-import { admin, pipeline, session, today, type Video } from "@/lib/supabase";
-import { apifyCredit, sameTitle } from "@/lib/instagram";
+import { Suspense } from "react";
+import { admin, pipeline, session, today, when, type Video } from "@/lib/supabase";
+import { apifyCredit } from "@/lib/instagram";
 import { monthGrid, shiftMonth } from "@/lib/month";
-import { JOBS, isOf, jobName, peopleOf, short, type Job } from "@/lib/pieces";
+import { JOBS, jobName, peopleOf, short, type Job } from "@/lib/pieces";
 import { isMain } from "@/lib/pages";
 import { livePosts } from "@/lib/posts";
+import { group, type Group } from "@/lib/rank";
 import type { Upload } from "@/lib/youtube";
 import { planOnDay, setCredits, trackLive } from "../actions";
 import { Go } from "../go";
+import { Live } from "../leaderboard/live";
 import { Picture } from "../picture";
 import { Alert, Shell, Tell } from "../ui";
 
@@ -18,23 +21,33 @@ const LIVE = "bg-emerald-100 text-emerald-900";
 const CAROUSEL = "bg-violet-100 text-violet-900";
 const PLAN_LONG = "border-[1.5px] border-dashed border-amber-500 bg-amber-50 text-amber-950";
 const PLAN_SHORT = "border-[1.5px] border-dashed border-sky-500 bg-sky-50 text-sky-950";
-/** A live upload; a Short carries its Reel in `also`, so the pair is one card. */
-type Live = Upload & { also?: Upload };
+
+/** Managers only: a warning when the Apify credit that pays for the Instagram numbers is nearly used. Asked apart, so the calendar never waits for Apify. */
+async function Credit() {
+  const credit = await apifyCredit();
+  if (!credit || credit.used < 0.8 * credit.max) return null;
+  return (
+    <p className="mt-2 text-sm font-semibold text-amber-700">
+      Instagram cards: ${credit.used.toFixed(2)} of the ${credit.max} Apify credit is used this month. The cards stop updating when it runs out; it starts again after {new Date(`${credit.resets}T12:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "UTC" })}.
+    </p>
+  );
+}
 
 export default async function Calendar({ searchParams }: { searchParams: Promise<{ m?: string; show?: string; error?: string }> }) {
   const { sb, me } = await session();
   const sp = await searchParams;
-  const [p, { posts: every, credits, igDown }, credit, ch] = await Promise.all([pipeline(sb), livePosts(sb), apifyCredit(), sb.from("channels").select("id, name").order("name")]);
+  const [p, { posts: every, credits, readAt }, ch] = await Promise.all([pipeline(sb), livePosts(sb), sb.from("channels").select("id, name").order("name")]);
   const channels = ch.data ?? [];
   // The calendar is The Skilled Brains' own plan. The other pages show on the Leaderboard.
   const posts = every.filter(isMain);
-  // Already live on YouTube. One we track with its live link is shown once, as our own card.
-  const ytNew = posts.filter((u) => u.on === "YT" && !p.videos.some((v) => v.live_url?.includes(u.id)));
-  // A live Instagram post with the title of a video we track is the same piece: our own card already says "YT + IG".
-  const igNew = posts.filter((u) => u.on === "IG" && !p.videos.some((v) => sameTitle(v.title, u.title)));
-  const paired: Live[] = ytNew.map((u) => ({ ...u, also: u.kind === "Short" ? igNew.find((r) => r.kind === "Reel" && sameTitle(r.title, u.title)) : undefined }));
-  const taken = new Set(paired.map((u) => u.also?.id));
-  const live: Live[] = [...paired, ...igNew.filter((r) => !taken.has(r.id))];
+  // One piece is one card, by the same rule as the Leaderboard (lib/rank.ts): a video we track is our own card, anything else live is a card of its own.
+  const groups = group(posts, p.videos);
+  const live = groups.filter((g) => !g.video);
+  const outOf = new Map(groups.flatMap((g) => (g.video ? [[g.video.id, g] as const] : [])));
+  /** What is out of a video we track. Nothing until it reaches its last step. */
+  const out = (v: Video) => (p.live(v) ? outOf.get(v.id)?.parts ?? [] : []);
+  /** The day a video is shown on: the day it really went out once it is live, as on the Leaderboard; its planned day before that. */
+  const dayOf = (v: Video) => (out(v).length ? outOf.get(v.id)!.day : v.planned_publish);
 
   const start = today();
   // One month at a time, as in Google Calendar: ?m=2026-12, this month when absent or unreadable.
@@ -46,7 +59,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   // ?show= narrows the cards. A Short is on Instagram too; "Planned" is our own videos that are not out yet.
   const show = SHOWS.some(([k]) => k === sp.show) ? sp.show! : "";
   const wantVideo = (v: Video) => show === "" || show === "yt" || (show === "ig" && v.kind === "short") || (show === "planned" && !p.live(v)) || (show === "live" && p.live(v));
-  const wantLive = (u: Live) => show === "" || show === "live" || (show === "yt" && u.on === "YT") || (show === "ig" && (u.on === "IG" || !!u.also)) || (show === "carousel" && u.kind === "Carousel");
+  const wantLive = (g: Group) => show === "" || show === "live" || (show === "yt" && g.parts[0].on === "YT") || (show === "ig" && g.parts.some((u) => u.on === "IG")) || (show === "carousel" && g.parts[0].kind === "Carousel");
   const href = (m: string, s: string) => `/calendar?m=${m}${s ? `&show=${s}` : ""}`;
   // Mirrors create_video() in the database: the project manager, a co-founder or the writer.
   const canPlan = (admin(me) || me.role === "writer") && channels.length > 0;
@@ -120,24 +133,24 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
 
   // A Short is cross-posted as a Reel, so it is on both; a long video is YouTube only. `at` keeps the pop-up id unique when a late video is also shown on its day.
   const Item = ({ v, at }: { v: Video; at: string }) => {
-    const out = p.live(v) ? posts.filter((u) => isOf(v, u)) : [];
+    const us = out(v);
     return (
     <Card id={`${at}-${v.id}`} title={v.title} on={v.kind === "long" ? ["YT"] : ["YT", "IG"]} label={`${v.kind === "long" ? "Long video" : "Short"} · ${p.stageOf.get(v.stage_id)!.name}`}
-      tone={p.live(v) ? LIVE : v.kind === "long" ? PLAN_LONG : PLAN_SHORT} day={v.planned_publish} stat={score(out)} pic={out.find((u) => u.pic)}
-      info={<>{!!out.length && <Counts us={out} />}<Who kind={v.kind} ids={{ writer: v.writer_id, presenter: v.presenter_id, editor: v.editor_id, designer: v.designer_id }} /></>}
+      tone={p.live(v) ? LIVE : v.kind === "long" ? PLAN_LONG : PLAN_SHORT} day={dayOf(v)} stat={score(us)} pic={us.find((u) => u.pic)}
+      info={<>{!!us.length && <Counts us={us} />}<Who kind={v.kind} ids={{ writer: v.writer_id, presenter: v.presenter_id, editor: v.editor_id, designer: v.designer_id }} /></>}
       note={p.live(v) ? "Published. The video page has the links and full history." : "Planned publish date. The video page has the links and full history."}>
       <Link href={`/videos/${v.id}`} className="btn">Open video page</Link>
-      {out.map((u) => <a key={u.on + u.id} href={u.url} target="_blank" rel="noreferrer" className="btn-plain">{u.on === "YT" ? "YouTube" : "Instagram"}</a>)}
+      {us.map((u) => <a key={u.on + u.id} href={u.url} target="_blank" rel="noreferrer" className="btn-plain">{u.on === "YT" ? "YouTube" : "Instagram"}</a>)}
     </Card>
     );
   };
 
   // Live, and made outside the tool. A super admin can say who made it, or take a YouTube upload in with one tap.
-  const LiveCard = ({ u }: { u: Live }) => {
-    const both = u.also ? [u, u.also] : [u];
+  const LiveCard = ({ g }: { g: Group }) => {
+    const both = g.parts, u = both[0];
     const ids = both.map((x) => peopleOf(x, p.videos, credits)).find((x) => Object.keys(x).length) ?? {};
     return (
-    <Card id={`live-${u.id}`} title={u.title} on={u.also ? ["YT", "IG"] : [u.on]} label={`${u.kind} · Live`} tone={u.kind === "Carousel" ? CAROUSEL : LIVE} day={u.day} stat={score(both)} pic={both.find((x) => x.pic)}
+    <Card id={`live-${u.id}`} title={u.title} on={[...new Set(both.map((x) => x.on))]} label={`${u.kind} · Live`} tone={u.kind === "Carousel" ? CAROUSEL : LIVE} day={g.day} stat={score(both)} pic={both.find((x) => x.pic)}
       info={<>
         <Counts us={both} />
         <Who kind={u.kind} ids={ids} />
@@ -146,7 +159,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
             <summary className="cursor-pointer font-bold">{Object.keys(ids).length ? "Change the people" : "Add who made it"}</summary>
             <form action={setCredits} className="mt-3 grid gap-3">
               <input type="hidden" name="m" value={month} />
-              {both.map((x) => <input key={x.on} type="hidden" name="post" value={`${x.on}:${x.id}`} />)}
+              {both.map((x) => <input key={x.on + x.id} type="hidden" name="post" value={`${x.on}:${x.id}`} />)}
               {jobsOf(u.kind).map((j) => (
                 <div key={j}>
                   <label htmlFor={`${j}-${u.id}`}>{jobName(j, u.kind)}</label>
@@ -159,7 +172,7 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
         )}
       </>}>
       <a href={u.url} target="_blank" rel="noreferrer" className="btn">Open on {u.on === "YT" ? "YouTube" : "Instagram"}</a>
-      {u.also && <a href={u.also.url} target="_blank" rel="noreferrer" className="btn-plain">Open on Instagram</a>}
+      {both.slice(1).map((x) => <a key={x.on + x.id} href={x.url} target="_blank" rel="noreferrer" className="btn-plain">Open on {x.on === "YT" ? "YouTube" : "Instagram"}</a>)}
       {admin(me) && u.on === "YT" && channels.length > 0 && (
         <form action={trackLive} className="flex flex-wrap items-end gap-2">
           {channelField(`lc-${u.id}`)}
@@ -175,28 +188,24 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
   };
 
   // The month in one line.
-  const monthVideos = p.videos.filter((v) => v.planned_publish?.startsWith(month));
-  const monthLive = live.filter((u) => u.day.startsWith(month));
+  const monthVideos = p.videos.filter((v) => dayOf(v)?.startsWith(month));
+  const monthLive = live.filter((g) => g.day.startsWith(month));
   const monthPosts = posts.filter((u) => u.day.startsWith(month));
   const sums = [
     ["Live", String(monthVideos.filter(p.live).length + monthLive.length)], ["Planned", String(monthVideos.filter((v) => !p.live(v)).length)],
-    ["Carousels", String(monthPosts.filter((u) => u.kind === "Carousel").length)], ["Views of this month’s posts", short(views(monthPosts) ?? 0)],
+    ["Carousels", String(monthPosts.filter((u) => u.kind === "Carousel").length)], ["Views so far of this month’s posts", short(views(monthPosts) ?? 0)],
   ];
 
   return (
     <Shell me={me} wide>
+      <Live />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1>Calendar</h1>
         <Link href="/ideas" className={small}>Idea bank: plan from ideas</Link>
       </div>
-      <p className="muted mt-1">One month at a time, YouTube and Instagram together. Tap a card to see its views and who made it{canPlan ? ", or + on a day to plan a video" : ""}.</p>
+      <p className="muted mt-1">One month at a time, YouTube and Instagram together. Tap a card to see its views and who made it{canPlan ? ", or + on a day to plan a video" : ""}. The Skilled Brains only: the other pages are on the Leaderboard.{readAt && ` Numbers read ${when(readAt)}.`}</p>
       <Alert error={sp.error} />
-      {igDown && <p className="mt-2 text-sm font-semibold text-amber-700">Instagram is not answering: its key has expired. Ask the project manager to renew it.</p>}
-      {admin(me) && credit && credit.used >= 0.8 * credit.max && (
-        <p className="mt-2 text-sm font-semibold text-amber-700">
-          Instagram cards: ${credit.used.toFixed(2)} of the ${credit.max} Apify credit is used this month. The cards stop updating when it runs out; it starts again after {part(credit.resets, { day: "numeric", month: "long" })}.
-        </p>
-      )}
+      {admin(me) && <Suspense><Credit /></Suspense>}
       {!!lateOnes.length && (
         <section className="card mt-4 border-red-300 bg-red-50">
           <h2 className="text-red-800">Late ({lateOnes.length})</h2>
@@ -226,8 +235,8 @@ export default async function Calendar({ searchParams }: { searchParams: Promise
       {/* A phone gets a list of this month's days, without the empty ones that are over or filtered out; a wider screen gets the month grid with the neighbouring days greyed. */}
       <ol className="mt-1 grid gap-2 sm:grid-cols-7 sm:gap-px sm:overflow-hidden sm:rounded-2xl sm:border sm:border-slate-200 sm:bg-slate-200">
         {days.map((d) => {
-          const here = p.videos.filter((v) => v.planned_publish === d);
-          const cards = [...here.filter(wantVideo).map((v) => <Item key={v.id} v={v} at="day" />), ...live.filter((u) => u.day === d && wantLive(u)).map((u) => <LiveCard key={u.id} u={u} />)];
+          const here = p.videos.filter((v) => dayOf(v) === d);
+          const cards = [...here.filter(wantVideo).map((v) => <Item key={v.id} v={v} at="day" />), ...live.filter((g) => g.day === d && wantLive(g)).map((g) => <LiveCard key={g.id} g={g} />)];
           const out = !d.startsWith(month);
           // Only the coming week is flagged; a month of warnings is noise.
           const noLong = d >= start && d < weekAhead && !here.some((v) => v.kind === "long");

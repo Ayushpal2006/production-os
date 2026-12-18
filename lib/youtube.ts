@@ -1,4 +1,5 @@
 // What is already live on our channels, from YouTube's public feed (no key needed). About the 15 newest uploads of each.
+// Only the job reads YouTube (lib/collect.ts); the pages show what it saved (lib/posts.ts).
 import { MAIN, PAGES } from "./pages.ts";
 
 const CHANNEL = PAGES.find((p) => p.ig === MAIN)!.yt!;
@@ -19,11 +20,11 @@ export function parseFeed(xml: string): Upload[] {
   });
 }
 
-/** The newest uploads, refreshed hourly. An empty list when YouTube cannot be reached: the calendar still shows our own plan. */
+/** The newest uploads, as YouTube shows them now. An empty list when YouTube cannot be reached. */
 export async function uploads(): Promise<Upload[]> {
   const read = async (id: string, page: string) => {
     try {
-      const r = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`, { next: { revalidate: 3600, tags: ["posts"] } });
+      const r = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${id}`, { cache: "no-store" });
       return r.ok ? parseFeed(await r.text()).map((u) => (page === MAIN ? u : { ...u, page })) : [];
     } catch { return []; }
   };

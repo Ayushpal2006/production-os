@@ -1,8 +1,6 @@
-// What is already live on Instagram (D-29). Tried in order, the first that answers wins:
-// 1. INSTAGRAM_TOKEN, the account's own Meta key (D-28), if one is ever set. Made in the Meta app dashboard: Instagram > API setup with Instagram business login > Generate token.
-// 2. Instagram's public profile data, no key. Free, but Instagram often blocks server addresses.
-// 3. APIFY_TOKEN: the last finished runs of apify/instagram-post-scraper. Apify's own scheduler starts them: our page twice a day, the other pages twice a week. Reading a finished run costs nothing.
-// shortcut: the Meta key lasts 60 days and is renewed by hand; store and refresh it in the database if that gets forgotten.
+// What is already live on Instagram (D-29). Only the job reads it (lib/collect.ts); the pages show what it saved (lib/posts.ts).
+// APIFY_TOKEN: the last finished runs of apify/instagram-post-scraper. Apify's own scheduler starts them: our page twice a day, the other pages twice a week. Reading a finished run costs nothing.
+// Without Apify: Instagram's public profile data, no key. Free, but Instagram often blocks server addresses.
 import { MAIN as HANDLE, PAGES } from "./pages.ts";
 import type { Upload } from "./youtube";
 
@@ -63,34 +61,33 @@ export function parseApify(items: Item[]): Upload[] {
   });
 }
 
+/** A title without hashtags, case and punctuation. Kept, because every post is compared with every other on each page. */
+const bared = new Map<string, string>();
+function bare(s: string): string {
+  let b = bared.get(s);
+  if (b === undefined) bared.set(s, b = s.replace(/#[\p{L}\p{N}_]+/gu, "").slice(0, 90).toLowerCase().replace(/[^\p{L}\p{N}]/gu, ""));
+  return b;
+}
+
 /** True when two titles are the same piece: hashtags, case and punctuation are ignored. */
 export function sameTitle(a: string, b: string): boolean {
-  const n = (s: string) => s.replace(/#[\p{L}\p{N}_]+/gu, "").slice(0, 90).toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  const [x, y] = [n(a), n(b)].sort((p, q) => p.length - q.length);
+  const [x, y] = [bare(a), bare(b)].sort((p, q) => p.length - q.length);
   // Instagram cuts a long first line, so the shorter title may be the start of the longer one.
   return !!x && (x === y || (x.length >= 20 && y.startsWith(x)));
 }
 
-// Read again after an hour, or at once when a post comes out: readNow() in collect.ts drops everything tagged "posts".
-const hourly = { next: { revalidate: 3600, tags: ["posts"] } };
-
-async function viaToken(key: string): Promise<Upload[] | null> {
-  const r = await fetch("https://graph.instagram.com/me/media?fields=id,caption,media_type,media_product_type,permalink,timestamp,media_url,thumbnail_url&limit=50",
-    { headers: { Authorization: `Bearer ${key}` }, ...hourly });
-  if (!r.ok) { console.error("instagram refused:", r.status); return null; }
-  return parsePosts(await r.json());
-}
+const now = { cache: "no-store" } as const;
 
 async function viaPublic(): Promise<Upload[]> {
   // shortcut: sends the app id Instagram's own website sends; if Instagram changes or blocks it this returns nothing and Apify takes over.
   const r = await fetch(`https://www.instagram.com/api/v1/users/web_profile_info/?username=${HANDLE}`,
-    { headers: { "x-ig-app-id": "936619743392459", "User-Agent": "Mozilla/5.0" }, ...hourly });
+    { headers: { "x-ig-app-id": "936619743392459", "User-Agent": "Mozilla/5.0" }, ...now });
   return r.ok ? parseProfile(await r.json()) : [];
 }
 
 async function viaApify(key: string): Promise<Upload[]> {
   const get = async (path: string) => {
-    const r = await fetch(`https://api.apify.com/v2/${path}`, { headers: { Authorization: `Bearer ${key}` }, ...hourly });
+    const r = await fetch(`https://api.apify.com/v2/${path}`, { headers: { Authorization: `Bearer ${key}` }, ...now });
     if (!r.ok) { console.error("apify refused:", r.status); return null; }
     return r.json();
   };
@@ -115,16 +112,6 @@ export async function isFreshRun(id: unknown): Promise<boolean> {
   } catch { return false; }
 }
 
-/** The newest posts, refreshed hourly. Empty when nothing answers; null only when the Meta key is set and refused (expired or removed). */
-export async function posts(): Promise<Upload[] | null> {
-  const meta = process.env.INSTAGRAM_TOKEN, apify = process.env.APIFY_TOKEN;
-  try {
-    if (meta) return await viaToken(meta);
-    const open = await viaPublic().catch(() => []);
-    return open.length || !apify ? open : await viaApify(apify);
-  } catch { return []; }
-}
-
 /** Recent posts with their play counts, for the Views page. Apify first: its run holds more posts and the play count Instagram shows; the public profile has only the newest dozen. Carousels and photos carry no count. */
 export async function plays(): Promise<Upload[]> {
   const apify = process.env.APIFY_TOKEN;
@@ -139,7 +126,7 @@ export async function apifyCredit(): Promise<{ used: number; max: number; resets
   const key = process.env.APIFY_TOKEN;
   if (!key || process.env.INSTAGRAM_TOKEN) return null;
   try {
-    const r = await fetch("https://api.apify.com/v2/users/me/limits", { headers: { Authorization: `Bearer ${key}` }, ...hourly });
+    const r = await fetch("https://api.apify.com/v2/users/me/limits", { headers: { Authorization: `Bearer ${key}` }, next: { revalidate: 3600 } });
     if (!r.ok) return null;
     const d = (await r.json()).data;
     const used = d?.current?.monthlyUsageUsd, max = d?.limits?.maxMonthlyUsageUsd, end = d?.monthlyUsageCycle?.endAt;

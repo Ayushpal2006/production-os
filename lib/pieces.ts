@@ -11,20 +11,7 @@ export type Credit = { source: "YT" | "IG"; post_id: string; job: Job; member_id
 /** What a job is called on a card. A carousel has no camera or edit: the designer slot holds whoever made it. */
 export const jobName = (job: Job, kind: string) => ({ writer: "Script", presenter: "On camera", editor: "Edit", designer: kind === "Carousel" || kind === "Post" ? "Made by" : "Thumbnail" })[job];
 
-/** Counts only grow, so when two sources disagree the higher one is the newer. */
-const most = (a?: number | null, b?: number | null) => (a == null && b == null ? undefined : Math.max(a ?? 0, b ?? 0));
-
-/** The saved posts and the ones just read, each once. The live reading has the better title and kind. */
-export function merge(saved: Upload[], live: Upload[]): Upload[] {
-  const all = new Map(saved.map((u) => [u.on + u.id, u]));
-  for (const u of live) {
-    const old = all.get(u.on + u.id);
-    all.set(u.on + u.id, { ...old, ...u, views: most(old?.views, u.views), likes: most(old?.likes, u.likes), comments: most(old?.comments, u.comments) });
-  }
-  return [...all.values()];
-}
-
-type Tracked = Pick<Video, "title" | "live_url" | "writer_id" | "presenter_id" | "editor_id" | "designer_id">;
+export type Tracked = Pick<Video, "title" | "live_url" | "writer_id" | "presenter_id" | "editor_id" | "designer_id">;
 /** Is this live post the video we track? YouTube by its live link, Instagram by its title (our own page only: another page can use the same title). */
 export const isOf = (v: Pick<Video, "title" | "live_url">, u: Upload) => (u.on === "YT" ? !!v.live_url?.includes(u.id) : isMain(u) && sameTitle(v.title, u.title));
 
