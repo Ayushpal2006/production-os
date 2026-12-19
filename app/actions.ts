@@ -206,7 +206,7 @@ export async function setStage(f: FormData) {
 }
 
 export async function addIdea(f: FormData) {
-  await run("/ideas", "add_idea", { p_channel: str(f, "channel"), p_kind: str(f, "kind"), p_title: str(f, "title"), p_note: str(f, "note") });
+  await run("/ideas", "add_idea", { p_channel: str(f, "channel"), p_kind: str(f, "kind"), p_title: str(f, "title"), p_note: str(f, "note"), p_angle: idOrNull(f, "angle") });
   redirect("/ideas");
 }
 
