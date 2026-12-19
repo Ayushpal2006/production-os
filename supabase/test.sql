@@ -708,4 +708,18 @@ begin
   perform pg_temp.fails('select * from post_read', 'permission denied');
 end $$;
 reset role;
+\i supabase/migrations/0030_idea_angle.sql
+set role authenticated;
+do $$
+declare ch uuid;
+begin
+  perform set_config('test.uid', '00000000-0000-0000-0000-000000000003', false); -- editor
+  select id into ch from channels limit 1;
+  perform add_idea(ch, 'short', 'With an angle', '', ' Myth ');
+  assert (select angle = 'Myth' from ideas where title = 'With an angle'), 'the angle is saved, trimmed';
+  perform add_idea(ch, 'short', 'Old call', '');
+  assert (select angle is null from ideas where title = 'Old call'), 'the four-argument call still works';
+  perform pg_temp.fails(format($q$select add_idea(%L, 'short', 'Long', '', repeat('x', 41))$q$, ch), 'check');
+end $$;
+reset role;
 select 'ALL GATE TESTS PASSED' as result;
